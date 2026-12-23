@@ -130,8 +130,9 @@ def run() -> dict[str, Any]:
         trials = parallel(ctg_trial, [(design, t) for t in range(N_TRIALS)])
         real[design] = {m: summarize_records([t[m] for t in trials]) for m in trials[0]}
     config = {
-        "alpha": ALPHA, "trials": N_TRIALS, "n_train": N_TRAIN, "n_val": N_VAL, "n_cal": N_CAL,
-        "n_test": N_TEST, "direction": DIRECTION, "max_weight_clipped": MAX_WEIGHT,
+        "alpha": ALPHA, "trials": N_TRIALS, "magnitudes": MAGNITUDES,
+        "n_train": N_TRAIN, "n_val": N_VAL, "n_cal": N_CAL, "n_test": N_TEST,
+        "direction": DIRECTION, "max_weight_clipped": MAX_WEIGHT,
         "ctg_high_quantile": HIGH_QUANTILE, "ctg_target_high_fraction": TARGET_HIGH_FRACTION,
     }
     out = save_results("exp4_covariate_shift", config, {"dgp": synthetic, "ctg": real})

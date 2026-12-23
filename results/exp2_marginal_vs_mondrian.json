@@ -20,7 +20,28 @@
      0.25,
      0.5
     ]
-   }
+   },
+   "split_sizes": {
+    "ctg": [
+     744,
+     214,
+     743,
+     425
+    ],
+    "dgp": [
+     2000,
+     500,
+     2500,
+     5000
+    ]
+   },
+   "dgp_prevalence": [
+    0.03,
+    0.07,
+    0.25,
+    0.4,
+    0.25
+   ]
   },
   "versions": {
    "python": "3.13.18",
@@ -36,6 +57,38 @@
     "Pathologic",
     "Suspect",
     "Normal"
+   ],
+   "dataset": {
+    "rows": 2126,
+    "features": 21,
+    "acquisition_dates": 48,
+    "openml_id": 1560,
+    "openml_id_without_acuity_label": 1466,
+    "dropped_leaking_columns": 10,
+    "recordings": 352,
+    "recordings_source": "distinct FileName values, sheet Raw Data of CTG.xls, UCI dataset 193"
+   },
+   "calibration_counts": {
+    "pathologic": {
+     "mean": 61.13,
+     "min": 49,
+     "max": 72
+    },
+    "suspect": {
+     "mean": 102.15,
+     "min": 88,
+     "max": 116
+    },
+    "normal": {
+     "mean": 579.72,
+     "min": 561,
+     "max": 596
+    }
+   },
+   "min_calibration_size": [
+    49,
+    19,
+    9
    ],
    "class_frequencies": [
     0.08278457,
@@ -626,7 +679,7 @@
      }
     }
    },
-   "blocked": {
+   "date_grouped": {
     "accuracy": {
      "mean": 0.87276876,
      "std": 0.05346672,
@@ -639,7 +692,7 @@
      "se": 0.00459402,
      "n": 200
     },
-    "lac_class0_coverage": {
+    "lac_pathologic_coverage": {
      "mean": 0.69704571,
      "std": 0.22022414,
      "se": 0.0155722,
@@ -657,7 +710,7 @@
      "se": 0.00503302,
      "n": 200
     },
-    "mondrian_class0_coverage": {
+    "mondrian_pathologic_coverage": {
      "mean": 0.88754792,
      "std": 0.12079375,
      "se": 0.00854141,
@@ -679,6 +732,44 @@
     "Urgent",
     "Less urgent",
     "Non-urgent"
+   ],
+   "dataset": {
+    "rows": 10000,
+    "features": 6
+   },
+   "calibration_counts": {
+    "resuscitation": {
+     "mean": 74.96,
+     "min": 49,
+     "max": 96
+    },
+    "emergent": {
+     "mean": 174.735,
+     "min": 143,
+     "max": 204
+    },
+    "urgent": {
+     "mean": 624.83,
+     "min": 551,
+     "max": 685
+    },
+    "less urgent": {
+     "mean": 1001.03,
+     "min": 941,
+     "max": 1059
+    },
+    "non-urgent": {
+     "mean": 624.43,
+     "min": 569,
+     "max": 671
+    }
+   },
+   "min_calibration_size": [
+    49,
+    49,
+    19,
+    9,
+    9
    ],
    "class_frequencies": [
     0.0305,

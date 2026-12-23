@@ -10,56 +10,223 @@
   "master_seed": 42
  },
  "results": {
-  "coverage_law": [
-   {
-    "n_cal": 100,
-    "k": 91,
-    "beta_a": 91,
-    "beta_b": 10,
-    "theory_mean": 0.9009901,
-    "theory_std": 0.02957326,
-    "empirical_mean": 0.90120562,
-    "empirical_std": 0.02884076,
-    "ks_statistic": 0.01740555,
-    "ks_pvalue": 0.91711714,
-    "finite_test_m": 500,
-    "finite_test_mean": 0.901194,
-    "finite_test_std": 0.03076604,
-    "finite_test_theory_std": 0.03242287
+  "settings": {
+   "master_seed": 42,
+   "exp1": {
+    "alpha": 0.1,
+    "trials": 1000,
+    "pool_size": 2000000,
+    "score": "lac",
+    "model": "logistic",
+    "ks_repeats": 100
    },
-   {
-    "n_cal": 300,
-    "k": 271,
-    "beta_a": 271,
-    "beta_b": 30,
-    "theory_mean": 0.90033223,
-    "theory_std": 0.01723754,
-    "empirical_mean": 0.90150428,
-    "empirical_std": 0.01694536,
-    "ks_statistic": 0.04507017,
-    "ks_pvalue": 0.03335686,
-    "finite_test_m": 500,
-    "finite_test_mean": 0.902168,
-    "finite_test_std": 0.02201655,
-    "finite_test_theory_std": 0.02181758
+   "exp2": {
+    "alpha": 0.1,
+    "trials": 200,
+    "ablation_trials": 50,
+    "sscv_min_count": 20,
+    "splits": {
+     "ctg": [
+      0.35,
+      0.1,
+      0.35,
+      0.2
+     ],
+     "dgp": [
+      0.2,
+      0.05,
+      0.25,
+      0.5
+     ]
+    },
+    "split_sizes": {
+     "ctg": [
+      744,
+      214,
+      743,
+      425
+     ],
+     "dgp": [
+      2000,
+      500,
+      2500,
+      5000
+     ]
+    },
+    "dgp_prevalence": [
+     0.03,
+     0.07,
+     0.25,
+     0.4,
+     0.25
+    ]
    },
-   {
+   "exp3": {
+    "trials": 200,
+    "eta": 0.1,
+    "score": "lac",
+    "reshuffles_per_trial": 25
+   },
+   "exp4": {
+    "alpha": 0.1,
+    "trials": 200,
+    "magnitudes": [
+     0.0,
+     0.3,
+     0.6,
+     0.9,
+     1.2,
+     1.8,
+     2.4
+    ],
+    "n_train": 2000,
+    "n_val": 500,
     "n_cal": 1000,
-    "k": 901,
-    "beta_a": 901,
-    "beta_b": 100,
-    "theory_mean": 0.9000999,
-    "theory_std": 0.00947315,
-    "empirical_mean": 0.90001317,
-    "empirical_std": 0.00914174,
-    "ks_statistic": 0.02481657,
-    "ks_pvalue": 0.56053662,
-    "finite_test_m": 500,
-    "finite_test_mean": 0.900394,
-    "finite_test_std": 0.01625943,
-    "finite_test_theory_std": 0.01641345
+    "n_test": 2000,
+    "direction": [
+     0.88735651,
+     0.26620695,
+     0.26620695,
+     0.0,
+     0.26620695,
+     0.0
+    ],
+    "max_weight_clipped": 10.0,
+    "ctg_high_quantile": 0.66666667,
+    "ctg_target_high_fraction": 0.8
+   },
+   "exp5": {
+    "alphas": [
+     0.01,
+     0.02,
+     0.05,
+     0.1,
+     0.15,
+     0.2
+    ],
+    "taus": [
+     0.99,
+     0.98,
+     0.95,
+     0.9,
+     0.8,
+     0.7,
+     0.6,
+     0.5
+    ],
+    "softmax_tuning_split": "cal",
+    "delta": 0.05,
+    "eta": 0.1,
+    "trials": 200
    }
-  ],
+  },
+  "coverage_law": {
+   "rows": [
+    {
+     "n_cal": 100,
+     "k": 91,
+     "beta_a": 91,
+     "beta_b": 10,
+     "theory_mean": 0.9009901,
+     "theory_std": 0.02957326,
+     "empirical_mean": 0.90120562,
+     "empirical_std": 0.02884076,
+     "ks_statistic": 0.01740555,
+     "ks_pvalue": 0.91711714,
+     "finite_test_m": 500,
+     "finite_test_mean": 0.901194,
+     "finite_test_std": 0.03076604,
+     "finite_test_theory_std": 0.03242287
+    },
+    {
+     "n_cal": 300,
+     "k": 271,
+     "beta_a": 271,
+     "beta_b": 30,
+     "theory_mean": 0.90033223,
+     "theory_std": 0.01723754,
+     "empirical_mean": 0.90150428,
+     "empirical_std": 0.01694536,
+     "ks_statistic": 0.04507017,
+     "ks_pvalue": 0.03335686,
+     "finite_test_m": 500,
+     "finite_test_mean": 0.902168,
+     "finite_test_std": 0.02201655,
+     "finite_test_theory_std": 0.02181758
+    },
+    {
+     "n_cal": 1000,
+     "k": 901,
+     "beta_a": 901,
+     "beta_b": 100,
+     "theory_mean": 0.9000999,
+     "theory_std": 0.00947315,
+     "empirical_mean": 0.90001317,
+     "empirical_std": 0.00914174,
+     "ks_statistic": 0.02481657,
+     "ks_pvalue": 0.56053662,
+     "finite_test_m": 500,
+     "finite_test_mean": 0.900394,
+     "finite_test_std": 0.01625943,
+     "finite_test_theory_std": 0.01641345
+    }
+   ],
+   "bonferroni_level": 0.01666667,
+   "ks_repeats": {
+    "level": 0.05,
+    "pooled": {
+     "n_repeats": 300,
+     "n_below": 16,
+     "fraction_below": 0.05333333,
+     "null_count_low": 8,
+     "null_count_high": 23,
+     "uniformity_ks_statistic": 0.07515912,
+     "uniformity_ks_pvalue": 0.06404664
+    },
+    "by_n": [
+     {
+      "n_cal": 100,
+      "n_repeats": 100,
+      "n_below": 1,
+      "fraction_below": 0.01,
+      "null_count_low": 1,
+      "null_count_high": 10,
+      "uniformity_ks_statistic": 0.16801756,
+      "uniformity_ks_pvalue": 0.00616464
+     },
+     {
+      "n_cal": 300,
+      "n_repeats": 100,
+      "n_below": 9,
+      "fraction_below": 0.09,
+      "null_count_low": 1,
+      "null_count_high": 10,
+      "uniformity_ks_statistic": 0.05900195,
+      "uniformity_ks_pvalue": 0.85669653
+     },
+     {
+      "n_cal": 1000,
+      "n_repeats": 100,
+      "n_below": 6,
+      "fraction_below": 0.06,
+      "null_count_low": 1,
+      "null_count_high": 10,
+      "uniformity_ks_statistic": 0.08605477,
+      "uniformity_ks_pvalue": 0.42561555
+     }
+    ],
+    "followup": {
+     "n_cal": 100,
+     "n_repeats": 1000,
+     "n_below": 61,
+     "fraction_below": 0.061,
+     "null_count_low": 37,
+     "null_count_high": 64,
+     "uniformity_ks_statistic": 0.02382649,
+     "uniformity_ks_pvalue": 0.61261004
+    }
+   }
+  },
   "class_conditional": {
    "ctg": {
     "title": "UCI CTG",
@@ -72,6 +239,11 @@
      0.08278457,
      0.13875823,
      0.7784572
+    ],
+    "alpha_clinical": [
+     0.02,
+     0.05,
+     0.1
     ],
     "methods": {
      "argmax": {
@@ -651,7 +823,39 @@
       }
      }
     },
-    "blocked": {
+    "dataset": {
+     "rows": 2126,
+     "features": 21,
+     "acquisition_dates": 48,
+     "openml_id": 1560,
+     "openml_id_without_acuity_label": 1466,
+     "dropped_leaking_columns": 10,
+     "recordings": 352,
+     "recordings_source": "distinct FileName values, sheet Raw Data of CTG.xls, UCI dataset 193"
+    },
+    "calibration_counts": {
+     "pathologic": {
+      "mean": 61.13,
+      "min": 49,
+      "max": 72
+     },
+     "suspect": {
+      "mean": 102.15,
+      "min": 88,
+      "max": 116
+     },
+     "normal": {
+      "mean": 579.72,
+      "min": 561,
+      "max": 596
+     }
+    },
+    "min_calibration_size": [
+     49,
+     19,
+     9
+    ],
+    "date_grouped": {
      "accuracy": {
       "mean": 0.87276876,
       "std": 0.05346672,
@@ -664,7 +868,7 @@
       "se": 0.00459402,
       "n": 200
      },
-     "lac_class0_coverage": {
+     "lac_pathologic_coverage": {
       "mean": 0.69704571,
       "std": 0.22022414,
       "se": 0.0155722,
@@ -682,7 +886,7 @@
       "se": 0.00503302,
       "n": 200
      },
-     "mondrian_class0_coverage": {
+     "mondrian_pathologic_coverage": {
       "mean": 0.88754792,
       "std": 0.12079375,
       "se": 0.00854141,
@@ -711,6 +915,13 @@
      0.246,
      0.4002,
      0.256
+    ],
+    "alpha_clinical": [
+     0.02,
+     0.02,
+     0.05,
+     0.1,
+     0.1
     ],
     "methods": {
      "argmax": {
@@ -1386,12 +1597,51 @@
       }
      }
     },
-    "blocked": null
+    "dataset": {
+     "rows": 10000,
+     "features": 6
+    },
+    "calibration_counts": {
+     "resuscitation": {
+      "mean": 74.96,
+      "min": 49,
+      "max": 96
+     },
+     "emergent": {
+      "mean": 174.735,
+      "min": 143,
+      "max": 204
+     },
+     "urgent": {
+      "mean": 624.83,
+      "min": 551,
+      "max": 685
+     },
+     "less urgent": {
+      "mean": 1001.03,
+      "min": 941,
+      "max": 1059
+     },
+     "non-urgent": {
+      "mean": 624.43,
+      "min": 569,
+      "max": 671
+     }
+    },
+    "min_calibration_size": [
+     49,
+     49,
+     19,
+     9,
+     9
+    ],
+    "date_grouped": null
    }
   },
   "risk_control": {
    "ctg": {
     "title": "UCI CTG",
+    "n_levels": 15,
     "methods": {
      "crc": {
       "n_above_target": 7,
@@ -1411,6 +1661,12 @@
          "std": 0.06421711,
          "se": 0.00454084,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.00913038,
+         "std": 0.00094798,
+         "se": 6.703e-05,
+         "n": 200
         }
        },
        "0.02": {
@@ -1424,6 +1680,12 @@
          "mean": 1.10249412,
          "std": 0.04105926,
          "se": 0.00290333,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.01920935,
+         "std": 0.00154101,
+         "se": 0.00010897,
          "n": 200
         }
        },
@@ -1439,6 +1701,12 @@
          "std": 0.03101264,
          "se": 0.00219292,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.02920907,
+         "std": 0.00182471,
+         "se": 0.00012903,
+         "n": 200
         }
        },
        "0.04": {
@@ -1452,6 +1720,12 @@
          "mean": 0.99457647,
          "std": 0.02395965,
          "se": 0.0016942,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.03914224,
+         "std": 0.00202176,
+         "se": 0.00014296,
          "n": 200
         }
        },
@@ -1467,6 +1741,12 @@
          "std": 0.02064083,
          "se": 0.00145953,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.04909642,
+         "std": 0.00211609,
+         "se": 0.00014963,
+         "n": 200
         }
        },
        "0.06": {
@@ -1480,6 +1760,12 @@
          "mean": 0.94116471,
          "std": 0.02125384,
          "se": 0.00150287,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.05900593,
+         "std": 0.00225591,
+         "se": 0.00015952,
          "n": 200
         }
        },
@@ -1495,6 +1781,12 @@
          "std": 0.0219467,
          "se": 0.00155187,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.0689576,
+         "std": 0.00232298,
+         "se": 0.00016426,
+         "n": 200
         }
        },
        "0.08": {
@@ -1508,6 +1800,12 @@
          "mean": 0.89725882,
          "std": 0.02440155,
          "se": 0.00172545,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.0788322,
+         "std": 0.00240084,
+         "se": 0.00016976,
          "n": 200
         }
        },
@@ -1523,6 +1821,12 @@
          "std": 0.02554311,
          "se": 0.00180617,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.08878303,
+         "std": 0.0024324,
+         "se": 0.000172,
+         "n": 200
         }
        },
        "0.1": {
@@ -1536,6 +1840,12 @@
          "mean": 0.85512941,
          "std": 0.02666592,
          "se": 0.00188557,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.09868744,
+         "std": 0.00259831,
+         "se": 0.00018373,
          "n": 200
         }
        },
@@ -1551,6 +1861,12 @@
          "std": 0.02709177,
          "se": 0.00191568,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.10881233,
+         "std": 0.00291157,
+         "se": 0.00020588,
+         "n": 200
         }
        },
        "0.12": {
@@ -1564,6 +1880,12 @@
          "mean": 0.81483529,
          "std": 0.02740345,
          "se": 0.00193772,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.11882786,
+         "std": 0.00306642,
+         "se": 0.00021683,
          "n": 200
         }
        },
@@ -1579,6 +1901,12 @@
          "std": 0.02908332,
          "se": 0.0020565,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.12876096,
+         "std": 0.00324917,
+         "se": 0.00022975,
+         "n": 200
         }
        },
        "0.14": {
@@ -1593,6 +1921,12 @@
          "std": 0.0296907,
          "se": 0.00209945,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.13889035,
+         "std": 0.0033168,
+         "se": 0.00023453,
+         "n": 200
         }
        },
        "0.15": {
@@ -1606,6 +1940,12 @@
          "mean": 0.75397647,
          "std": 0.02991705,
          "se": 0.00211545,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.1489096,
+         "std": 0.00338656,
+         "se": 0.00023947,
          "n": 200
         }
        }
@@ -2047,6 +2387,7 @@
    },
    "dgp": {
     "title": "Clinical DGP",
+    "n_levels": 15,
     "methods": {
      "crc": {
       "n_above_target": 0,
@@ -2066,6 +2407,12 @@
          "std": 0.08503446,
          "se": 0.00601284,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.00977878,
+         "std": 0.00036349,
+         "se": 2.57e-05,
+         "n": 200
         }
        },
        "0.02": {
@@ -2079,6 +2426,12 @@
          "mean": 1.92839741,
          "std": 0.05930529,
          "se": 0.00419352,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.0197153,
+         "std": 0.00057641,
+         "se": 4.076e-05,
          "n": 200
         }
        },
@@ -2094,6 +2447,12 @@
          "std": 0.0478702,
          "se": 0.00338493,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.02975083,
+         "std": 0.00072694,
+         "se": 5.14e-05,
+         "n": 200
         }
        },
        "0.04": {
@@ -2107,6 +2466,12 @@
          "mean": 1.60644705,
          "std": 0.04452406,
          "se": 0.00314833,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.03974809,
+         "std": 0.00083358,
+         "se": 5.894e-05,
          "n": 200
         }
        },
@@ -2122,6 +2487,12 @@
          "std": 0.04085984,
          "se": 0.00288923,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.049703,
+         "std": 0.00085346,
+         "se": 6.035e-05,
+         "n": 200
         }
        },
        "0.06": {
@@ -2135,6 +2506,12 @@
          "mean": 1.40887248,
          "std": 0.03805429,
          "se": 0.00269084,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.05970545,
+         "std": 0.00091113,
+         "se": 6.443e-05,
          "n": 200
         }
        },
@@ -2150,6 +2527,12 @@
          "std": 0.03690064,
          "se": 0.00260927,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.06971857,
+         "std": 0.00098168,
+         "se": 6.942e-05,
+         "n": 200
         }
        },
        "0.08": {
@@ -2163,6 +2546,12 @@
          "mean": 1.25792524,
          "std": 0.03509206,
          "se": 0.00248138,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.07972756,
+         "std": 0.00097235,
+         "se": 6.876e-05,
          "n": 200
         }
        },
@@ -2178,6 +2567,12 @@
          "std": 0.03412046,
          "se": 0.00241268,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.08970786,
+         "std": 0.00103538,
+         "se": 7.321e-05,
+         "n": 200
         }
        },
        "0.1": {
@@ -2191,6 +2586,12 @@
          "mean": 1.13358064,
          "std": 0.03255919,
          "se": 0.00230228,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.09970971,
+         "std": 0.00110129,
+         "se": 7.787e-05,
          "n": 200
         }
        },
@@ -2206,6 +2607,12 @@
          "std": 0.03077217,
          "se": 0.00217592,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.1097221,
+         "std": 0.00112606,
+         "se": 7.962e-05,
+         "n": 200
         }
        },
        "0.12": {
@@ -2219,6 +2626,12 @@
          "mean": 1.03715889,
          "std": 0.02868905,
          "se": 0.00202862,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.119743,
+         "std": 0.00120188,
+         "se": 8.499e-05,
          "n": 200
         }
        },
@@ -2234,6 +2647,12 @@
          "std": 0.02637157,
          "se": 0.00186475,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.12971104,
+         "std": 0.00124709,
+         "se": 8.818e-05,
+         "n": 200
         }
        },
        "0.14": {
@@ -2248,6 +2667,12 @@
          "std": 0.02360878,
          "se": 0.00166939,
          "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.13973248,
+         "std": 0.00130689,
+         "se": 9.241e-05,
+         "n": 200
         }
        },
        "0.15": {
@@ -2261,6 +2686,12 @@
          "mean": 0.92517223,
          "std": 0.02171303,
          "se": 0.00153534,
+         "n": 200
+        },
+        "risk_reshuffled": {
+         "mean": 0.14974192,
+         "std": 0.00133587,
+         "se": 9.446e-05,
          "n": 200
         }
        }
@@ -3606,7 +4037,129 @@
    "ctg": {
     "title": "UCI CTG",
     "methods": {
-     "softmax": {
+     "softmax_tuned": {
+      "0.01": {
+       "auto_rate": {
+        "mean": 0.65131765,
+        "std": 0.09527704,
+        "se": 0.0067371,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.01461117,
+        "std": 0.02732917,
+        "se": 0.00193246,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.10600714,
+        "std": 0.03891754,
+        "se": 0.00275189,
+        "n": 200
+       }
+      },
+      "0.02": {
+       "auto_rate": {
+        "mean": 0.73741176,
+        "std": 0.0786324,
+        "se": 0.00556015,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.03029649,
+        "std": 0.03646339,
+        "se": 0.00257835,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.12916643,
+        "std": 0.05146177,
+        "se": 0.0036389,
+        "n": 200
+       }
+      },
+      "0.05": {
+       "auto_rate": {
+        "mean": 0.80474118,
+        "std": 0.06015495,
+        "se": 0.0042536,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.05201064,
+        "std": 0.04536087,
+        "se": 0.0032075,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.15980878,
+        "std": 0.06292157,
+        "se": 0.00444923,
+        "n": 200
+       }
+      },
+      "0.1": {
+       "auto_rate": {
+        "mean": 0.86558824,
+        "std": 0.04289205,
+        "se": 0.00303293,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.09853995,
+        "std": 0.06336944,
+        "se": 0.0044809,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.22053949,
+        "std": 0.08079032,
+        "se": 0.00571274,
+        "n": 200
+       }
+      },
+      "0.15": {
+       "auto_rate": {
+        "mean": 0.90002353,
+        "std": 0.03059959,
+        "se": 0.00216372,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.14091185,
+        "std": 0.06784894,
+        "se": 0.00479764,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.27317392,
+        "std": 0.08140561,
+        "se": 0.00575625,
+        "n": 200
+       }
+      },
+      "0.2": {
+       "auto_rate": {
+        "mean": 0.91655294,
+        "std": 0.02141473,
+        "se": 0.00151425,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.16698226,
+        "std": 0.06911704,
+        "se": 0.00488731,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.30407112,
+        "std": 0.08036583,
+        "se": 0.00568272,
+        "n": 200
+       }
+      }
+     },
+     "softmax_hindsight": {
       "0.99": {
        "auto_rate": {
         "mean": 0.46451765,
@@ -4139,7 +4692,129 @@
    "dgp": {
     "title": "Clinical DGP",
     "methods": {
-     "softmax": {
+     "softmax_tuned": {
+      "0.01": {
+       "auto_rate": {
+        "mean": 0.26546933,
+        "std": 0.06500254,
+        "se": 0.00459637,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.01143649,
+        "std": 0.00826831,
+        "se": 0.00058466,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.02241317,
+        "std": 0.01070584,
+        "se": 0.00075702,
+        "n": 200
+       }
+      },
+      "0.02": {
+       "auto_rate": {
+        "mean": 0.31407778,
+        "std": 0.06274559,
+        "se": 0.00443678,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.02080646,
+        "std": 0.01113259,
+        "se": 0.00078719,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.0343578,
+        "std": 0.01366339,
+        "se": 0.00096615,
+        "n": 200
+       }
+      },
+      "0.05": {
+       "auto_rate": {
+        "mean": 0.40571501,
+        "std": 0.05309874,
+        "se": 0.00375465,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.04992957,
+        "std": 0.01721955,
+        "se": 0.00121761,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.06882377,
+        "std": 0.01964627,
+        "se": 0.0013892,
+        "n": 200
+       }
+      },
+      "0.1": {
+       "auto_rate": {
+        "mean": 0.49937425,
+        "std": 0.03945149,
+        "se": 0.00278964,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.10127489,
+        "std": 0.02353343,
+        "se": 0.00166406,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.12610367,
+        "std": 0.02570618,
+        "se": 0.0018177,
+        "n": 200
+       }
+      },
+      "0.15": {
+       "auto_rate": {
+        "mean": 0.56599533,
+        "std": 0.03951966,
+        "se": 0.00279446,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.1503357,
+        "std": 0.02888965,
+        "se": 0.00204281,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.17902699,
+        "std": 0.03075508,
+        "se": 0.00217471,
+        "n": 200
+       }
+      },
+      "0.2": {
+       "auto_rate": {
+        "mean": 0.62909723,
+        "std": 0.04149444,
+        "se": 0.0029341,
+        "n": 200
+       },
+       "miss_rate": {
+        "mean": 0.1989324,
+        "std": 0.03194492,
+        "se": 0.00225885,
+        "n": 200
+       },
+       "miss_ucb": {
+        "mean": 0.23048573,
+        "std": 0.03347147,
+        "se": 0.00236679,
+        "n": 200
+       }
+      }
+     },
+     "softmax_hindsight": {
       "0.99": {
        "auto_rate": {
         "mean": 0.02928585,

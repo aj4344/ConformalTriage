@@ -11,6 +11,7 @@ from common import (
     N_TRIALS,
     OKABE_ITO,
     SPECS,
+    ClinicalShiftDGP,
     available_datasets,
     method_rng,
     parallel,
@@ -27,9 +28,10 @@ from conformal_triage.bounds import (
     set_diagnostics,
     top_label_brier,
 )
-from conformal_triage.data import make_grouped_splits
+from conformal_triage.data import CTG_METADATA, Dataset, make_grouped_splits
 from conformal_triage.models import fit_base_pipeline
 from conformal_triage.predictors import MondrianConformalPredictor, SplitConformalPredictor
+from conformal_triage.quantiles import min_calibration_size
 from conformal_triage.scores import ScoreFunction, select_raps_hyperparameters
 
 METHODS = {
@@ -75,6 +77,7 @@ def one_trial(key: str, trial: int) -> dict[str, dict[str, Any]]:
         sets = mo.predict(t.p_test)
         out[name] = set_diagnostics(sets, t.y_test, mo.alphas_, ALPHA, SSCV_MIN_COUNT)
         out[name]["saturated"] = [float(v) for v in mo.saturated_]
+    out["calibration_counts"] = {"count": np.bincount(t.y_cal, minlength=k).tolist()}
     return out
 
 
@@ -99,7 +102,7 @@ def ablation_trial(key: str, model: str, trial: int) -> dict[str, float]:
     }
 
 
-def blocked_trial(key: str, trial: int) -> dict[str, float]:
+def date_grouped_trial(key: str, trial: int) -> dict[str, float]:
     """Sensitivity check: whole acquisition dates, hence whole recordings, per split."""
     data, _ = trial_dataset(key, trial)
     assert data.groups is not None
@@ -113,9 +116,25 @@ def blocked_trial(key: str, trial: int) -> dict[str, float]:
         sets = cp.calibrate(p_cal, y_cal).predict(p_test)
         diag = set_diagnostics(sets, y_test, ALPHA, ALPHA)
         out[f"{name}_coverage"] = diag["coverage"]  # type: ignore[assignment]
-        out[f"{name}_class0_coverage"] = diag["class_coverage"][0]  # type: ignore[index]
+        out[f"{name}_pathologic_coverage"] = diag["class_coverage"][0]  # type: ignore[index]
         out[f"{name}_size"] = diag["mean_size"]  # type: ignore[assignment]
     return out
+
+
+def describe_dataset(key: str, data: Dataset) -> dict[str, Any]:
+    """Size of the benchmark, with the provenance of anything not computed from the data."""
+    out: dict[str, Any] = {"rows": data.y.size, "features": data.x.shape[1]}
+    if key == "ctg":
+        assert data.groups is not None
+        out |= {"acquisition_dates": np.unique(data.groups).size, **CTG_METADATA}
+    return out
+
+
+def calibration_counts(trials: list[dict[str, Any]], names: tuple[str, ...]) -> dict[str, Any]:
+    """Mean, minimum and maximum number of calibration points per class over the splits."""
+    counts = np.array([t["calibration_counts"]["count"] for t in trials])
+    return {name.lower(): {"mean": c.mean(), "min": c.min(), "max": c.max()}
+            for name, c in zip(names, counts.T, strict=True)}
 
 
 def run() -> dict[str, Any]:
@@ -125,6 +144,9 @@ def run() -> dict[str, Any]:
         data = prepare_trial(key, 0).data
         results[key] = {
             "title": SPECS[key].title, "class_names": data.class_names,
+            "dataset": describe_dataset(key, data),
+            "calibration_counts": calibration_counts(trials, data.class_names),
+            "min_calibration_size": [min_calibration_size(a) for a in SPECS[key].alpha_clinical],
             "class_frequencies": np.bincount(data.y, minlength=data.n_classes) / data.y.size,
             "alpha_clinical": SPECS[key].alpha_clinical, "model": SPECS[key].model,
             "methods": {m: summarize_records([t[m] for t in trials]) for m in METHODS},
@@ -136,12 +158,15 @@ def run() -> dict[str, Any]:
             },
         }
         if data.groups is not None:
-            results[key]["blocked"] = summarize_records(
-                parallel(blocked_trial, [(key, t) for t in range(N_TRIALS)])
+            results[key]["date_grouped"] = summarize_records(
+                parallel(date_grouped_trial, [(key, t) for t in range(N_TRIALS)])
             )
     config = {
         "alpha": ALPHA, "trials": N_TRIALS, "ablation_trials": ABLATION_TRIALS,
         "sscv_min_count": SSCV_MIN_COUNT, "splits": {k: SPECS[k].fractions for k in results},
+        "split_sizes": {k: [idx.size for idx in trial_dataset(k, 0)[1].as_dict().values()]
+                        for k in results},
+        "dgp_prevalence": ClinicalShiftDGP().prevalence,
     }
     out = save_results("exp2_marginal_vs_mondrian", config, results)
     plot(out)

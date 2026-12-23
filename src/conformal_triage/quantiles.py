@@ -45,6 +45,11 @@ def _exact_alpha(alpha: float) -> Fraction:
     return Fraction(repr(value))
 
 
+def allowed_errors(n: int, level: float) -> int:
+    r"""Largest error count :math:`m` with :math:`m / n \le` ``level``, in exact arithmetic."""
+    return math.floor(_exact_alpha(level) * n)
+
+
 def conformal_rank(n: int, alpha: float) -> int:
     r"""Order-statistic rank :math:`k = \lceil (1-\alpha)(n+1) \rceil`.
 

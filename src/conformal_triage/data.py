@@ -154,6 +154,14 @@ CTG_FEATURES = (
     "Max", "Nmax", "Nzeros", "Mode", "Mean", "Median", "Variance", "Tendency",
 )
 _CTG_COUNTS = {1: 1655, 2: 295, 3: 176}
+CTG_METADATA = {
+    "openml_id": CTG_OPENML_ID,
+    "openml_id_without_acuity_label": 1466,
+    "dropped_leaking_columns": 10,
+    # The OpenML files omit the recording name, so this count cannot be computed here.
+    "recordings": 352,
+    "recordings_source": "distinct FileName values, sheet Raw Data of CTG.xls, UCI dataset 193",
+}
 
 
 def load_ctg(cache_dir: str | Path = "data") -> Dataset:

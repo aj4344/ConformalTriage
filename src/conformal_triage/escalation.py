@@ -23,6 +23,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .bounds import clopper_pearson_upper
+from .quantiles import allowed_errors
 from .scores import BoolArray, FloatArray, IntArray
 
 
@@ -64,6 +65,42 @@ def route_softmax(
     return np.where(
         alert, Route.ALERT, np.where(confident, Route.AUTO, Route.ESCALATE)
     ).astype(np.int64)
+
+
+def tune_softmax_threshold(
+    probs: FloatArray, y: IntArray, high_acuity: Sequence[int], level: float
+) -> float:
+    r"""Smallest threshold whose empirical miss rate on held-out data is at most ``level``.
+
+    With :math:`n_{\mathcal H}` high-acuity tuning cases, a case is missed at threshold
+    :math:`\tau` when its argmax is not high acuity and its top probability is at least
+    :math:`\tau`. The returned value lies just above the :math:`(m+1)`-th largest such
+    probability, :math:`m = \lfloor \mathrm{level} \cdot n_{\mathcal H} \rfloor`, or is 0 if
+    there are at most :math:`m` of them. It may exceed 1, in which case nothing is automated.
+
+    This is a plug-in rule: it equates the empirical and the true miss rate. Its expected miss
+    rate on new data can exceed ``level``, because it omits the :math:`+1` correction of
+    conformal calibration. The data passed here must be disjoint from the evaluation data.
+
+    Parameters
+    ----------
+    probs, y : ndarray
+        Class probabilities (N, K) and labels (N,) of the tuning split.
+    high_acuity : sequence of int
+        High-acuity classes :math:`\mathcal H`.
+    level : float
+        Tolerated empirical miss rate in (0, 1).
+    """
+    mask = _high_acuity_mask(high_acuity, probs.shape[1])
+    is_high = mask[y]
+    if not is_high.any():
+        raise ValueError("tuning data contain no high-acuity case")
+    at_risk = is_high & ~mask[probs.argmax(axis=1)]
+    confidence = np.sort(probs[at_risk].max(axis=1))[::-1]
+    allowed = allowed_errors(int(is_high.sum()), level)
+    if confidence.size <= allowed:
+        return 0.0
+    return float(np.nextafter(confidence[allowed], np.inf))
 
 
 @dataclass(frozen=True)

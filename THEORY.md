@@ -100,7 +100,7 @@ $$\mathrm{Var}\big(\hat F_w(t)\big) \approx \frac{E\big[w^2(\mathbb I[S \le t] -
 
 The second step treats $w^2$ as uncorrelated with the squared residual, so $n_{eff}$ is a guide to the spread of realized coverage and not an exact law; the Beta law of Section 1.2 does not carry over. For the Gaussian tilt, $n_{eff}/n \to E[w]^2/E[w^2] = e^{-\beta^\top\Sigma\beta}$, which decays exponentially in the squared shift.
 
-**Infinite thresholds.** $\hat q^w(x)$ is finite if and only if $w(x) \le \frac{\alpha}{1-\alpha}\sum_i w(X_i)$. With equal weights this is $n \ge 1/\alpha - 1$. Under strong shift a single test point can exceed the bound, and the set becomes the full label space: coverage is kept by giving no information.
+**Infinite thresholds.** $\hat q^w(x)$ is finite if and only if $w(x) \le \frac{\alpha}{1-\alpha}\sum_i w(X_i)$. With equal weights this is $n \ge 1/\alpha - 1$. The condition is the same as $p_{n+1}^w(x) \le \alpha$. When the normalized weight of the test point itself exceeds $\alpha$, the calibration points together carry less than $1-\alpha$ of the mass, no finite threshold is valid, and the set is the full label space. This is a finite-sample abstention rule: coverage is kept by giving no information and leaving the case to a clinician. It becomes frequent under strong shift, when a few points dominate the weights and $n_{eff}$ collapses.
 
 **Estimated ratios.** With $\hat w$ in place of $w$, the guarantee applies to the distribution $\hat P_X \propto \hat w\,P_X$ instead of $\tilde P_X$, so coverage under $\tilde P$ can fall short by up to $d_{TV}(\hat P_X, \tilde P_X)$ for a fixed $\hat w$. For exponential tilting the log ratio is linear in $x$ and the logistic domain classifier is correctly specified, which favours the estimated method in the synthetic experiment. In these experiments $\hat w$ is also fitted on the same covariates that are weighted, so the fixed-$\hat w$ statement is itself an approximation.
 
@@ -116,9 +116,21 @@ Let $\mathcal H = \{0, \dots, h\}$ be the high-acuity classes. AUTO requires $|\
 
 *Proof.* (1) is Proposition 2. (2) follows from $P(\mathrm{AUTO}, Y \in \mathcal H) \le P(Y \notin \mathcal C) \le \alpha$. (3) follows from $w(h)\,\mathbb I[\mathrm{AUTO}, Y \in \mathcal H] \le L(\mathcal C, Y)$ and Theorem 1. $\square$
 
-Only the first bound does not depend on prevalence. For rare emergencies the other two are close to vacuous. These bounds average over calibration sets; the Clopper-Pearson bound on a test split addresses the complementary question of one deployed threshold.
+Only the first bound does not depend on prevalence. For rare emergencies the other two are close to vacuous. A loss whose severity weights grow with inverse class prevalence would tighten the third.
 
-## 7. Limitations and failure modes
+**Softmax thresholds.** The baseline sends a case to AUTO when the argmax is not high acuity and $\max_y \hat p_y(x) \ge t$. Choosing the smallest $t$ whose empirical miss rate on $\mathcal D_{cal}$ is at most $\alpha$ is a plug-in rule. With $n_{\mathcal H}$ high-acuity calibration cases it allows $m = \lfloor \alpha n_{\mathcal H} \rfloor$ misses, and by exchangeability the expected miss rate on a new high-acuity case can be as large as $(m+1)/(n_{\mathcal H}+1)$, which can exceed $\alpha$. Requiring $m + 1 \le \alpha(n_{\mathcal H}+1)$ instead gives a valid rule, which is conformal risk control for the miss indicator within $\mathcal H$. Reading a threshold off the test curve has no guarantee of either kind, and a Clopper-Pearson bound at the selected point is invalid because the selection used the same labels.
+
+The bounds of the corollary average over calibration sets; the Clopper-Pearson bound on a test split addresses the complementary question of one deployed threshold.
+
+## 7. Implementation notes
+
+Three points refine the original specification of this project.
+
+1. **CTG version and label leakage.** OpenML `data_id=1466` carries only the 10-class morphologic pattern. The fetal state used as acuity label is in `data_id=1560`, which has the same rows. Its columns V26 to V35 indicate the morphologic pattern assigned by the same experts and nearly determine the fetal state, so these 10 columns are dropped.
+2. **Monotonicity of the loss.** Bounding $\eta$ by a constant such as 0.25 is not sufficient. The loss is non-increasing in the set if and only if $\eta \le \min_y w(y)$ (Section 4), and `UnderTriageLoss` enforces this.
+3. **Breakpoints for risk control.** The empirical risk changes when any label of a calibration point enters its set. The threshold is searched over the scores of all $nK$ point-label pairs, not only the $n$ true-label scores; the smaller grid is valid but conservative.
+
+## 8. Limitations and failure modes
 
 **Concept drift.** Every result assumes that $P_{Y|X}$ is the same at calibration and test time. Weighting by $w(x)$ corrects a change in the patient mix, not a change in what a given presentation means, such as a new pathogen or a revised triage protocol. No method here detects or repairs that.
 
@@ -126,7 +138,7 @@ Only the first bound does not depend on prevalence. For rare emergencies the oth
 
 **Small strata.** Mondrian CP needs $n_y \ge \lceil 1/\alpha_y \rceil - 1$ per class. Just above that size the threshold is close to the largest score in the class, so sets are large and vary between calibration draws.
 
-**Dependent rows.** The 2,126 CTG rows are overlapping segments of 352 recordings. Random row splits satisfy exchangeability within this collection of rows, but the guarantee is then about another segment from the same recordings, not about a new patient. Experiment 2 includes a check that splits by acquisition date.
+**Dependent rows.** The 2,126 CTG rows are overlapping segments of 352 recordings made on 48 dates. Random row splits satisfy exchangeability within this collection of rows, but the guarantee is then about another segment from the same recordings, not about a new patient. Experiment 2 repeats the analysis with whole dates assigned to splits; accuracy falls and coverage varies more between splits (README, Exchangeability audit). With few dates per split, the blocks and not the rows determine the effective calibration size.
 
 **Average guarantees.** Marginal, class-conditional and risk-control statements average over the calibration draw and over patients within the stated group. They do not give a guarantee for an individual or for an unlisted subgroup.
 

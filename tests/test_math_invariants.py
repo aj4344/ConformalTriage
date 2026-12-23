@@ -20,7 +20,13 @@ from conformal_triage.bounds import (
     kish_effective_sample_size,
 )
 from conformal_triage.data import ClinicalShiftDGP, child_rng
-from conformal_triage.escalation import Route, route_sets
+from conformal_triage.escalation import (
+    Route,
+    evaluate_routing,
+    route_sets,
+    route_softmax,
+    tune_softmax_threshold,
+)
 from conformal_triage.predictors import (
     ConformalRiskController,
     DomainClassifierRatio,
@@ -260,3 +266,30 @@ def test_escalation_partition_and_miss_implies_miscoverage() -> None:
     assert np.array_equal(routes == Route.ALERT, has_high)
     assert np.array_equal(routes == Route.ESCALATE, ~has_high & (size != 1))
     assert not subsets[routes == Route.AUTO][:, :2].any()
+
+
+def test_tuned_softmax_threshold_is_the_smallest_feasible_one() -> None:
+    """The plug-in rule meets its level on tuning data, and any lower threshold does not."""
+    x, y = DGP.sample(1500, child_rng(920))
+    p = misspecified_probs(x)
+    high = (0, 1)
+    for level in (0.01, 0.05, 0.10, 0.20):
+        tau = tune_softmax_threshold(p, y, high, level)
+        assert evaluate_routing(route_softmax(p, tau, high), y, high).miss_rate <= level
+        lower = float(np.nextafter(tau, 0))
+        assert evaluate_routing(route_softmax(p, lower, high), y, high).miss_rate > level
+
+
+def test_tuned_softmax_threshold_omits_the_finite_sample_correction() -> None:
+    """With 25 high-acuity cases at level 0.10 the expected test miss rate is 3/26, not 0.10."""
+    rng, n_high, level = child_rng(921), 25, 0.10
+    y = np.zeros(n_high, dtype=np.int64)
+    misses = []
+    for _ in range(4000):
+        top = rng.uniform(0.5, 1.0, size=(2, n_high))
+        tuning, test = (np.column_stack([1 - t, t]) for t in top)
+        tau = tune_softmax_threshold(tuning, y, (0,), level)
+        misses.append(evaluate_routing(route_softmax(test, tau, (0,)), y, (0,)).miss_rate)
+    se = np.std(misses, ddof=1) / np.sqrt(len(misses))
+    assert np.mean(misses) == pytest.approx(3 / 26, abs=4 * se)
+    assert np.mean(misses) > level + 4 * se

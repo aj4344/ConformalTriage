@@ -1,6 +1,12 @@
 """Distribution-free finite-sample guarantees for clinical triage."""
 
-from .escalation import Route, evaluate_routing, route_sets, route_softmax
+from .escalation import (
+    Route,
+    evaluate_routing,
+    route_sets,
+    route_softmax,
+    tune_softmax_threshold,
+)
 from .predictors import (
     ConformalRiskController,
     DomainClassifierRatio,
@@ -44,5 +50,6 @@ __all__ = [
     "route_sets",
     "route_softmax",
     "select_raps_hyperparameters",
+    "tune_softmax_threshold",
     "weighted_conformal_quantile",
 ]

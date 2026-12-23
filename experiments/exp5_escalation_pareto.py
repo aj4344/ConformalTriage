@@ -3,6 +3,11 @@
 A miss is a high-acuity patient routed to auto-accept. The Clopper-Pearson bound needs
 i.i.d. trials, so it is computed inside each test split and then averaged over splits; misses
 are never pooled across splits that reuse the same patients.
+
+Two softmax baselines are kept apart. The primary one tunes its threshold on D_cal, the split
+that also calibrates the conformal methods, and is then evaluated once on D_test. The other
+sweeps a fixed grid of thresholds on D_test; choosing a point on that curve needs the test
+labels, so it is a hindsight reference and not a policy that could be deployed.
 """
 
 from __future__ import annotations
@@ -26,7 +31,13 @@ from common import (
     summarize_records,
 )
 
-from conformal_triage.escalation import evaluate_routing, pareto_front, route_sets, route_softmax
+from conformal_triage.escalation import (
+    evaluate_routing,
+    pareto_front,
+    route_sets,
+    route_softmax,
+    tune_softmax_threshold,
+)
 from conformal_triage.predictors import (
     ConformalRiskController,
     MondrianConformalPredictor,
@@ -39,7 +50,9 @@ TAUS = (0.99, 0.98, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5)  # strict to lax, like ALPHAS
 DELTA = 0.05
 ETA = 0.1
 METHODS = {
-    "softmax": ("Softmax threshold", "grey", "x", ":"),
+    "softmax_tuned": (r"Softmax threshold, tuned on $D_{\mathrm{cal}}$", "vermillion", "D", "-"),
+    "softmax_hindsight": ("Softmax Threshold (hindsight oracle, non-deployable)",
+                          "grey", "x", ":"),
     "marginal_aps": ("Marginal APS", "orange", "s", "--"),
     "mondrian_aps": ("Mondrian APS", "blue", "^", "-"),
     "crc": ("Conformal risk control", "green", "o", "-."),
@@ -53,7 +66,11 @@ def one_trial(key: str, trial: int) -> dict[str, dict[str, list[float]]]:
     aps = ScoreFunction("aps", randomized=True)
     loss = UnderTriageLoss.default(t.data.n_classes, ETA)
     routes: dict[str, list[np.ndarray]] = {
-        "softmax": [route_softmax(t.p_test, tau, high) for tau in TAUS],
+        "softmax_tuned": [
+            route_softmax(t.p_test, tune_softmax_threshold(t.p_cal, t.y_cal, high, a), high)
+            for a in ALPHAS
+        ],
+        "softmax_hindsight": [route_softmax(t.p_test, tau, high) for tau in TAUS],
         "marginal_aps": [], "mondrian_aps": [], "crc": [],
     }
     for i, a in enumerate(ALPHAS):
@@ -86,7 +103,8 @@ def run() -> dict[str, Any]:
             methods[m]["on_pareto_front"] = [
                 bool(f) for f, (name, _) in zip(front, points, strict=True) if name == m]
         results[key] = {"title": SPECS[key].title, "methods": methods}
-    config = {"alphas": ALPHAS, "taus": TAUS, "delta": DELTA, "eta": ETA, "trials": N_TRIALS}
+    config = {"alphas": ALPHAS, "taus": TAUS, "softmax_tuning_split": "cal",
+              "delta": DELTA, "eta": ETA, "trials": N_TRIALS}
     out = save_results("exp5_escalation_pareto", config, results)
     plot(out)
     return out

@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: install test reproduce report lint clean
+.PHONY: install test reproduce audit report lint clean
 
 install:
 	$(PYTHON) -m pip install -e .
@@ -10,6 +10,9 @@ test:
 
 reproduce:
 	$(PYTHON) experiments/run_all.py
+
+audit:
+	$(PYTHON) experiments/audit.py --rerun
 
 report:
 	cd report && pdflatex -interaction=nonstopmode -halt-on-error report.tex \

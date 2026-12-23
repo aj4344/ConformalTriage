@@ -5,6 +5,13 @@ a fixed logistic model, and evaluates coverage. With m test points the observed 
 Beta-Binomial, not Beta, so the Beta law is tested with coverage read off a pool of two
 million independent points (sampling s.d. about 0.0002). The finite-m law is checked
 separately through its mean and variance with m = 500 test points per trial.
+
+One Kolmogorov-Smirnov p-value is itself random: under a true null it is Uniform(0, 1). The
+whole test is therefore repeated 100 times per calibration size on independent streams, and
+the share of p-values below 0.05 is reported next to the three headline p-values. The model
+and the evaluation pool are shared by all repeats. In the 100 repeats at n = 100 the p-values
+look non-uniform, so a follow-up of 1,000 repeats at that size, on new streams, separates
+chance from a defect. Both outcomes are saved.
 """
 
 from __future__ import annotations
@@ -33,11 +40,52 @@ N_CAL = (100, 300, 1000)
 TRIALS = 1000
 POOL_CHUNKS, POOL_CHUNK_SIZE = 20, 100_000
 M_TEST = 500
+KS_REPEATS, KS_FOLLOWUP_REPEATS, KS_LEVEL = 100, 1000, 0.05
 
 
 def _scores(model: BaseClassifier, n: int, *key: int) -> np.ndarray:
     x, y = ClinicalShiftDGP().sample(n, child_rng(STREAM_BETA, *key))
     return 1.0 - model.predict_proba(x)[np.arange(n), y]
+
+
+def _coverage(model: BaseClassifier, pool: np.ndarray, n: int, *key: int) -> np.ndarray:
+    """Realized coverage of ``TRIALS`` independent calibration sets of size ``n``."""
+    cal = _scores(model, TRIALS * n, *key).reshape(TRIALS, n)
+    q = np.array([conformal_quantile(row, ALPHA) for row in cal])
+    return np.searchsorted(pool, q, side="right") / pool.size
+
+
+def _repeat_pvalue(model: BaseClassifier, pool: np.ndarray, stream: int, i: int,
+                   repeat: int) -> float:
+    law = beta_coverage_params(N_CAL[i], ALPHA)
+    coverage = _coverage(model, pool, N_CAL[i], stream, i, repeat)
+    return float(stats.kstest(coverage, stats.beta(law.a, law.b).cdf).pvalue)
+
+
+def ks_repeats(model: BaseClassifier, pool: np.ndarray) -> dict[str, Any]:
+    """Repeat the whole test and summarize the distribution of its p-values."""
+    jobs = [(model, pool, 5, i, r) for i in range(len(N_CAL)) for r in range(KS_REPEATS)]
+    p = np.array(parallel(_repeat_pvalue, jobs)).reshape(len(N_CAL), KS_REPEATS)
+    followup = np.array(parallel(
+        _repeat_pvalue, [(model, pool, 6, 0, r) for r in range(KS_FOLLOWUP_REPEATS)]))
+
+    def describe(values: np.ndarray) -> dict[str, Any]:
+        uniform = stats.kstest(values, "uniform")
+        below = int(np.sum(values < KS_LEVEL))
+        lo, hi = stats.binom.interval(0.95, values.size, KS_LEVEL)
+        return {
+            "n_repeats": values.size, "n_below": below, "fraction_below": below / values.size,
+            "null_count_low": int(lo), "null_count_high": int(hi),
+            "uniformity_ks_statistic": uniform.statistic,
+            "uniformity_ks_pvalue": uniform.pvalue,
+        }
+
+    return {
+        "level": KS_LEVEL, "pooled": describe(p.ravel()),
+        "by_n": [{"n_cal": n, **describe(row), "pvalues": row}
+                 for n, row in zip(N_CAL, p, strict=True)],
+        "followup": {"n_cal": N_CAL[0], **describe(followup), "pvalues": followup},
+    }
 
 
 def run() -> dict[str, Any]:
@@ -69,10 +117,12 @@ def run() -> dict[str, Any]:
             "coverage": coverage,
         })
     config = {"alpha": ALPHA, "trials": TRIALS, "pool_size": pool.size, "score": "lac",
-              "model": "logistic"}
-    out = save_results("exp1_beta_coverage_law", config, results)
-    plot(out)
-    return {"rows": out}
+              "model": "logistic", "ks_repeats": KS_REPEATS}
+    out = save_results("exp1_beta_coverage_law", config, {
+        "rows": results, "bonferroni_level": KS_LEVEL / len(N_CAL),
+        "ks_repeats": ks_repeats(model, pool)})
+    plot(out["rows"])
+    return out
 
 
 def plot(rows: list[dict[str, Any]]) -> None:
