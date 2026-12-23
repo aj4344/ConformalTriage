@@ -178,11 +178,11 @@ The full run takes about five minutes on four cores. It downloads CTG from OpenM
 
 - **UCI Cardiotocography (CTG).** 2,126 exams, 21 features, three fetal states: pathologic (0), suspect (1), normal (2). OpenML has two versions: `data_id=1466` carries only the 10-class morphology target, so the 3-class version `data_id=1560` is used. Ten further columns encode the experts' morphology class, which nearly determines the fetal state; they are dropped to avoid label leakage. The OpenML file omits recording names, so the number of recordings is taken from the original UCI file and stored with its source.
 - **Clinical DGP.** Synthetic five-level acuity (3 / 7 / 25 / 40 / 25%) from a heteroscedastic ordered probit on physiological covariates. Exponential tilting has a closed form, so shifted samples and the density ratio are exact. The noise grows with age by design; without such a dependence a covariate shift need not hurt coverage.
-- **KTAS (optional).** To include the Korean Triage and Acuity Scale data in experiments 2, 3 and 5:
+- **KTAS (optional, external use only).** The CSV loader `load_ktas_csv` is provided for users who have the Korean Triage and Acuity Scale data. KTAS is not part of the reproduced benchmark: no table or figure in this repository uses it. To include it in experiments 2, 3 and 5:
   1. Obtain the record-level file of Moon, Shim, Park and Park (2019), PLOS ONE 14(9): e0216972 (semicolon-separated, with columns such as `KTAS_expert`, `NRS_pain`, `SBP`).
   2. Save it as `data/ktas.csv` and rerun `python experiments/run_all.py`.
 
-  The parser is tested against a hand-written file in the published layout, not against the original, and no KTAS results are reported here.
+  The parser is tested against a hand-written file in the published layout, not against the original.
 
 `adapters/healstation_adapter.py` applies Mondrian sets, Clopper-Pearson bounds and the escalation policy to any CSV or JSON export of `(case_id, true_acuity, prob_0, ..., subgroup)`. It is an optional interface; the repository contains no HealStation data or results.
 
