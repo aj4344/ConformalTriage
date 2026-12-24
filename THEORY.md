@@ -69,8 +69,10 @@ The two events "new score ≤ $`S_{(k)}`$" and "new score ≤ $`S'_{(k)}`$" are 
 
 By exchangeability every one of the n + 1 scores is equally likely to be the new one, so
 
-```math
-P\big(S_{n+1} \le S'_{(k)}\big) = \frac{1}{n+1}\, E\Big[ \text{number of } i \le n+1 \text{ with } S_i \le S'_{(k)} \Big] \ge \frac{k}{n+1} \ge 1-\alpha .
+```text
+P( new score ≤ S'(k) )  =  expected number of the n+1 scores that are ≤ S'(k),  divided by n+1
+                        ≥  k / (n+1)
+                        ≥  1 − α
 ```
 
 Without ties the first inequality is an equality, and k/(n + 1) < 1 − α + 1/(n + 1). ∎
@@ -106,8 +108,8 @@ The values $`U_i = F(S_i)`$ are independent and uniform on [0, 1]. Because F nev
 
 The event "$`U_{(k)} \le u`$" means that at least k of the n uniform values are below u. Differentiating this binomial probability gives the density
 
-```math
-\frac{n!}{(k-1)!\,(n-k)!}\; u^{k-1} (1-u)^{n-k}
+```text
+density(u)  =  n! / ( (k−1)! (n−k)! )  ×  u^(k−1)  ×  (1−u)^(n−k)
 ```
 
 which is the Beta(k, n + 1 − k) density. ∎
