@@ -1,146 +1,402 @@
 # Theory
 
-Notation. Calibration points $(X_i, Y_i)$, $i = 1, \dots, n$, and a test point $(X_{n+1}, Y_{n+1})$. The score $s(x, y)$ is fixed before calibration (the model, temperature and RAPS parameters come from disjoint splits), and $S_i = s(X_i, Y_i)$. Labels are ordered by acuity, with $0$ the most urgent and $K-1$ the least. $S_{(k)}$ is the $k$-th smallest of $S_1, \dots, S_n$, with $S_{(k)} = +\infty$ for $k > n$.
+This page explains why each method in this repository works. Every section has the same layout: the question, the short answer, a small example, and then the proof. Proofs are folded; click one to open it.
+
+## 0. The idea in one minute
+
+A classifier gives each patient a probability for every acuity level. A single "best guess" can be wrong without warning. Conformal prediction returns a **set** of levels instead, such as {Emergency, Urgent}, built so that the true level is in the set at least as often as you asked for.
+
+It takes three steps:
+
+1. **Score.** For a patient and a label, compute a number that is large when the label fits badly.
+2. **Calibrate.** On patients the model has never seen, compute the score of each true label. Pick a threshold that most of these scores stay under.
+3. **Predict.** For a new patient, keep every label whose score is at or under the threshold.
+
+### Symbols
+
+| Symbol | Meaning |
+|---|---|
+| K | number of acuity levels, numbered 0 (most urgent) to K − 1 (least urgent) |
+| x, y | a patient's measurements, and an acuity label |
+| n | number of calibration patients |
+| α | error rate you accept; α = 0.10 asks for 90% coverage |
+| s(x, y) | score of label y for patient x; larger means a worse fit |
+| C(x) | the prediction set for patient x |
+| coverage | how often the true label is in the set |
+
+The score is fixed before calibration. The model, the temperature and the RAPS parameters all come from other data splits.
+
+**The one assumption.** Calibration patients and new patients must be *exchangeable*: shuffling their order would not change how likely the data are. Independent patients from the same clinic are exchangeable. Patients from a different clinic may not be.
 
 ## 1. Split conformal prediction
 
-### 1.1 Quantile lemma
+### 1.1 How is the threshold chosen?
 
-**Lemma 1.** If $S_1, \dots, S_{n+1}$ are exchangeable and $k = \lceil (1-\alpha)(n+1) \rceil$, then $P(S_{n+1} \le S_{(k)}) \ge 1 - \alpha$. If the scores are almost surely distinct, the probability is also at most $1 - \alpha + \frac{1}{n+1}$.
+Sort the n calibration scores from smallest to largest. Take the score at position k:
 
-*Proof.* For $k > n$ the threshold is infinite and the first claim is trivial; moreover $k = n+1$, so the probability $1 = k/(n+1)$ also satisfies the upper bound. For $k \le n$, let $S'_{(k)}$ be the $k$-th smallest of all $n+1$ scores. Then $S_{n+1} \le S_{(k)}$ if and only if $S_{n+1} \le S'_{(k)}$: adding $S_{n+1}$ to the sample changes the $k$-th smallest value only when $S_{n+1} < S_{(k)}$, in which case both inequalities hold. By exchangeability,
+```math
+k = \lceil (1-\alpha)(n+1) \rceil
+```
 
-$$P(S_{n+1} \le S'_{(k)}) = E\Big[\tfrac{1}{n+1}\#\{i \le n+1 : S_i \le S'_{(k)}\}\Big] \ge \frac{k}{n+1} \ge 1 - \alpha,$$
+The symbol ⌈ ⌉ means "round up". The set for a new patient is then
 
-with equality in the first inequality when there are no ties, and $k/(n+1) < 1 - \alpha + 1/(n+1)$. $\square$
+```math
+\mathcal{C}(x) = \lbrace y : s(x,y) \le S_{(k)} \rbrace
+```
 
-Taking $\mathcal C(x) = \{y : s(x, y) \le S_{(k)}\}$ gives $P(Y_{n+1} \in \mathcal C(X_{n+1})) \ge 1 - \alpha$.
+where $`S_{(k)}`$ is the k-th smallest calibration score. If k is larger than n, the threshold is infinite and every label is kept.
 
-**Saturation.** $k \le n$ holds if and only if $(1-\alpha)(n+1) \le n$, that is $n \ge 1/\alpha - 1$, so a finite threshold needs $n \ge \lceil 1/\alpha \rceil - 1$. The code computes $k$ in rational arithmetic, because a floating-point product that should be an integer can round upwards and shift the rank by one.
+**Example** with α = 0.10:
 
-### 1.2 Coverage given the calibration set
+| Calibration patients n | Position k | Threshold |
+|---:|---:|---|
+| 8 | 9 | infinite, because there is no 9th score |
+| 9 | 9 | the largest score |
+| 19 | 18 | the 18th smallest score |
 
-**Proposition 1** (Vovk, 2012). Let the scores be i.i.d. with continuous distribution function $F$, and $k \le n$. The coverage given the calibration data, $C(\mathcal D_{cal}) = P(S_{n+1} \le S_{(k)} \mid \mathcal D_{cal})$, satisfies
+**Lemma 1.** With exchangeable scores, the true label is covered with probability at least 1 − α. If no two scores are equal, the probability is also at most 1 − α + 1/(n + 1).
 
-$$C(\mathcal D_{cal}) \sim \mathrm{Beta}(k,\, n+1-k).$$
+**Why it is true.** A new patient's score is equally likely to fall in any position among the n + 1 scores. So the chance that it lands in one of the first k positions is k/(n + 1), and k was chosen to make this at least 1 − α.
 
-*Proof.* $C(\mathcal D_{cal}) = F(S_{(k)})$. The variables $U_i = F(S_i)$ are i.i.d. uniform and $F$ is monotone, so $F(S_{(k)}) = U_{(k)}$. The event $U_{(k)} \le u$ means that at least $k$ of $n$ uniforms fall below $u$; differentiating this binomial tail gives the density $\frac{n!}{(k-1)!(n-k)!}u^{k-1}(1-u)^{n-k}$. $\square$
+<details>
+<summary>Full proof</summary>
 
-The mean is $k/(n+1)$ and the variance is $\frac{k(n+1-k)}{(n+1)^2(n+2)} \approx \alpha(1-\alpha)/n$.
+If k > n, the threshold is infinite, so coverage is certain. This can only happen with k = n + 1, so the probability 1 = k/(n + 1) also meets the upper bound.
 
-**Finite test sets.** With $m$ test points, the observed coverage given $C$ is $\mathrm{Binomial}(m, C)/m$. Its marginal law is Beta-Binomial, with variance $\mathrm{Var}(C) + E[C(1-C)]/m$, which exceeds the Beta variance. A goodness-of-fit test against the Beta law therefore needs $m \gg n$ or a closed-form $F$. Experiment 1 uses a pool of two million points for the Beta test and checks the Beta-Binomial variance separately at $m = 500$.
+Now let k ≤ n. Let $`S'_{(k)}`$ be the k-th smallest of all n + 1 scores, including the new one, $`S_{n+1}`$.
+
+The two events "new score ≤ $`S_{(k)}`$" and "new score ≤ $`S'_{(k)}`$" are the same. Adding the new score to the sample changes the k-th smallest value only when the new score is below $`S_{(k)}`$, and then both events occur.
+
+By exchangeability every one of the n + 1 scores is equally likely to be the new one, so
+
+```math
+P\big(S_{n+1} \le S'_{(k)}\big) = \frac{1}{n+1}\, E\Big[ \text{number of } i \le n+1 \text{ with } S_i \le S'_{(k)} \Big] \ge \frac{k}{n+1} \ge 1-\alpha .
+```
+
+Without ties the first inequality is an equality, and k/(n + 1) < 1 − α + 1/(n + 1). ∎
+
+</details>
+
+**When is the threshold finite?** Exactly when $`n \ge \lceil 1/\alpha \rceil - 1`$. The code computes k with exact fractions, because a rounding error in floating-point arithmetic can shift k by one.
+
+### 1.2 How much can coverage vary between calibration sets?
+
+Lemma 1 is an average over all possible calibration sets. A hospital has only one. Its actual coverage is a random number, and its distribution is known exactly.
+
+**Proposition 1** (Vovk, 2012). If the scores are independent, identically distributed and continuous, and k ≤ n, then the coverage for one calibration set follows a Beta distribution:
+
+```math
+\text{coverage} \sim \mathrm{Beta}(k,\; n+1-k)
+```
+
+Its mean is k/(n + 1). Its variance is
+
+```math
+\frac{k\,(n+1-k)}{(n+1)^2\,(n+2)} \approx \frac{\alpha(1-\alpha)}{n}
+```
+
+**Example.** With n = 300 and α = 0.10, coverage follows Beta(271, 30). The standard deviation is about 0.017. About one calibration set in four ends up at 88% or below, or at 92% or above, instead of 90%.
+
+<details>
+<summary>Full proof</summary>
+
+Let F be the distribution function of one score. The coverage for a given calibration set is $`F(S_{(k)})`$.
+
+The values $`U_i = F(S_i)`$ are independent and uniform on [0, 1]. Because F never decreases, $`F(S_{(k)})`$ equals $`U_{(k)}`$, the k-th smallest of these values.
+
+The event "$`U_{(k)} \le u`$" means that at least k of the n uniform values are below u. Differentiating this binomial probability gives the density
+
+```math
+\frac{n!}{(k-1)!\,(n-k)!}\; u^{k-1} (1-u)^{n-k}
+```
+
+which is the Beta(k, n + 1 − k) density. ∎
+
+</details>
+
+**A trap when testing this.** With m test patients, the *measured* coverage adds counting noise on top of the true coverage. Its distribution is Beta-Binomial, which is wider than Beta. Experiment 1 therefore measures coverage on two million points for the Beta test, and checks the wider distribution separately at m = 500.
 
 ## 2. Scores
 
-The randomized APS score is $s(x, y; U) = \sum_{j < r_x(y)} \hat p_{\pi_x(j)}(x) + U \hat p_y(x)$.
+All three scores start from the model's probabilities.
 
-**Nestedness.** One $U$ is drawn per patient and shared by all labels. For consecutive ranks, $s_{r+1} - s_r = (1-U)\hat p_{\pi(r)} + U \hat p_{\pi(r+1)} \ge 0$, so the set always contains labels in order of probability. Independent draws per label would break this order.
+| Score | In words | Formula |
+|---|---|---|
+| LAC | one minus the probability of the label | $`1-\hat p_y(x)`$ |
+| APS | total probability of all labels ranked above y, plus a random share of y's own | $`\sum_{j \lt r} \hat p_{(j)} + U\,\hat p_y`$ |
+| RAPS | APS plus a penalty for low-ranked labels | APS score $`+\ \lambda \max(r - k_{reg},\, 0)`$ |
 
-**Exactness.** If $\hat p = P_{Y \mid X}$, then given $X = x$ and $Y = y$ the score is uniform on an interval of length $\hat p_y(x)$, and these intervals tile $[0, 1]$. The mixture over $y$ is uniform on $[0,1]$ for every $x$, so the threshold tends to $1 - \alpha$ and coverage holds for each $x$. The deterministic score ($U = 1$) loses this property.
+Here r is the rank of label y (1 for the most probable label), $`\hat p_{(j)}`$ is the j-th largest probability, and U is a random number between 0 and 1.
 
-**Empty sets.** Sets are defined by $s(x, y) \le \hat q$ with no exception for the top label, so they can be empty when even the best label exceeds the threshold. Empty sets are reported, and the escalation policy sends them to a physician. They also determine the size-stratified violation (SSCV) of some methods: the stratum of size zero has coverage zero by definition.
+**Example.** The model says Urgent 0.6, Emergency 0.3, Routine 0.1. Take U = 0.5, λ = 0.1 and $`k_{reg}`$ = 1.
 
-## 3. Class-conditional (Mondrian) validity
+| Label | Rank | LAC | APS | RAPS |
+|---|---:|---:|---:|---:|
+| Urgent | 1 | 0.40 | 0.30 | 0.30 |
+| Emergency | 2 | 0.70 | 0.75 | 0.85 |
+| Routine | 3 | 0.90 | 0.95 | 1.15 |
 
-**Why marginal coverage is not enough.** Let $\pi_y = P(Y = y)$. Marginal coverage is the mixture $\sum_y \pi_y\,\mathrm{Cov}_y$. A class with $\pi_y \le \alpha$ can have coverage zero while the marginal guarantee holds. Pathologic cases are 8.3% of CTG, below $\alpha = 0.10$.
+With a threshold of 0.80, LAC and APS keep {Urgent, Emergency}. RAPS keeps only {Urgent}.
 
-**Proposition 2.** Let $\mathcal I_y = \{i \le n : Y_i = y\}$, $n_y = |\mathcal I_y|$, and let $\hat q_y$ be the conformal quantile of $\{S_i : i \in \mathcal I_y\}$ at level $\alpha_y$. If the data are exchangeable, then for every $y$ with $\pi_y > 0$
+Three details matter:
 
-$$P(Y_{n+1} \in \mathcal C(X_{n+1}) \mid Y_{n+1} = y) \ge 1 - \alpha_y .$$
+- **One random U per patient.** All labels of a patient share the same U. This keeps the sets in order of probability: a more probable label is always added first. With a separate U per label this order would break.
+- **Why randomize.** If the model's probabilities were exactly right, the randomized APS score would give the requested coverage for every single patient x, not only on average. Without randomization (U = 1) this property is lost.
+- **Sets can be empty.** This happens when even the best label is above the threshold. Empty sets are reported, and the escalation policy sends them to a physician. They also drive the large size-stratified violation (SSCV) of some methods, because a set of size zero never contains the true label.
 
-*Proof.* Condition on $Y_{n+1} = y$ and on the index set $\mathcal I_y$. Permutations of $\mathcal I_y \cup \{n+1\}$ leave this event unchanged, so the $n_y + 1$ scores with label $y$ are exchangeable. Given $Y_{n+1} = y$, coverage is the event $S_{n+1} \le \hat q_y$, and Lemma 1 applies with $n_y$ in place of $n$. Averaging over $\mathcal I_y$ gives the claim. $\square$
+<details>
+<summary>Why one U keeps the order, and why randomizing is exact</summary>
 
-**Minimum stratum size.** By Section 1.1, $\hat q_y$ is finite if and only if $n_y \ge \lceil 1/\alpha_y \rceil - 1$: 9 points at $\alpha_y = 0.10$, 19 at 0.05, 49 at 0.02. Below that size the guarantee still holds, but only because label $y$ enters every set.
+**Order.** For neighbouring ranks r and r + 1,
+
+```math
+s_{r+1} - s_r = (1-U)\,\hat p_{(r)} + U\,\hat p_{(r+1)} \ge 0 .
+```
+
+**Exactness.** Suppose the probabilities are the true ones. For a fixed patient x and true label y, the score is uniform on an interval whose length is the probability of y. These intervals fit end to end and fill [0, 1]. Averaging over y therefore gives a uniform score on [0, 1] for every x, so the threshold tends to 1 − α.
+
+</details>
+
+## 3. Class-conditional (Mondrian) prediction
+
+**The problem.** 90% coverage overall says nothing about any one class.
+
+**Example.** Out of 100 patients, 92 are routine and 8 are emergencies. A method can cover 90 routine patients and none of the emergencies, and still report 90% coverage. In the CTG data, pathologic cases are 8.3%, which is less than α = 0.10.
+
+**The fix.** Compute a separate threshold for each class, using only the calibration patients of that class. Each class can have its own error rate $`\alpha_y`$, for example a stricter one for emergencies.
+
+**Proposition 2.** With exchangeable data, every class y gets its own guarantee:
+
+```math
+P\big( Y \in \mathcal{C}(X) \mid Y = y \big) \ge 1 - \alpha_y
+```
+
+**Why it is true.** Patients of the same class are exchangeable among themselves, so Lemma 1 applies inside each class.
+
+<details>
+<summary>Full proof</summary>
+
+Let $`I_y`$ be the set of calibration patients with label y, and $`n_y`$ their number. Take a new patient whose true label is y. Shuffling the $`n_y + 1`$ patients of this class does not change the event we condition on, so their scores are exchangeable. The new patient is covered exactly when their score is at most the class threshold $`\hat q_y`$. Lemma 1 with $`n_y`$ in place of n gives the bound. Averaging over which calibration patients fall in class y finishes the proof. ∎
+
+</details>
+
+**The cost: each class needs enough patients.** The threshold of class y is finite only if
+
+```math
+n_y \ge \lceil 1/\alpha_y \rceil - 1
+```
+
+| Error rate for the class | Calibration patients needed |
+|---:|---:|
+| 0.10 | 9 |
+| 0.05 | 19 |
+| 0.02 | 49 |
+
+With fewer patients the guarantee still holds, but only because that label is added to every set.
 
 ## 4. Conformal risk control for under-triage
 
-For severity weights $w(0) > \dots > w(K-1) > 0$ with $B = w(0)$, and $\eta \ge 0$,
+**The question.** Not all errors are equal. Can we limit the *cost* of errors instead of counting them?
 
-$$L(\mathcal C, y) = w(y)\,\mathbb I[\min \mathcal C > y] + \eta\,\mathbb I[y \notin \mathcal C,\ \min \mathcal C \le y], \qquad L(\emptyset, y) = w(y).$$
+**The loss.** Each class y has a severity weight w(y); more urgent classes weigh more, and the most urgent weighs 1. A set can fall in one of three states:
 
-### 4.1 Monotonicity
+| State of the set | Meaning | Loss |
+|---|---|---:|
+| Under-triage | every label in the set is less urgent than the truth, or the set is empty | w(y) |
+| Over-triage miss | the truth is not in the set, but the set has a label at least as urgent | η (small) |
+| Covered | the truth is in the set | 0 |
 
-**Proposition 3.** $L(\mathcal C', y) \le L(\mathcal C, y)$ for all $\mathcal C \subseteq \mathcal C'$ and all $y$ if and only if $\eta \le w(y)$ for all $y \ge 1$, that is $\eta \le w(K-1)$.
+As one formula, where $`\mathbb{1}[\cdot]`$ is 1 if the statement is true and 0 if not:
 
-*Proof.* With the convention $\min \emptyset = +\infty$, each set is in one of three states with respect to $y$: *under* ($\min \mathcal C > y$, loss $w(y)$), *over* ($y \notin \mathcal C$, $\min \mathcal C \le y$, loss $\eta$) and *covered* (loss 0). Enlarging a set cannot raise its minimum or remove $y$, so the possible transitions are under to over, under to covered, over to covered, and none. All reduce the loss except possibly under to over, which changes it from $w(y)$ to $\eta$. That transition exists exactly when some label more urgent than $y$ exists, that is for $y \ge 1$. Hence $\eta \le w(y)$ for $y \ge 1$ is sufficient, and the pair $\emptyset \subset \{0\}$ shows it is necessary. $\square$
+```math
+L(\mathcal{C}, y) = w(y)\, \mathbb{1}\big[\min \mathcal{C} > y\big] + \eta\, \mathbb{1}\big[y \notin \mathcal{C} \text{ and } \min \mathcal{C} \le y\big]
+```
 
-Restricting $\eta$ to $[0, 0.25]$ is therefore not enough: $w = (1, 0.5, 0.1)$ with $\eta = 0.2$ violates monotonicity at $y = 2$. `UnderTriageLoss` rejects such parameters. The experiments use $w(y) = (K-y)/K$ and $\eta = 0.1$.
+An empty set has loss w(y).
 
-### 4.2 Risk bound
+**Example** with three levels, weights 1, 2/3, 1/3 and η = 0.1. The true level is Urgent (y = 1):
 
-**Theorem 1** (Angelopoulos et al., 2024). Let $L_i(\tau) = L(\mathcal C_\tau(X_i), Y_i)$ with $\mathcal C_\tau(x) = \{y : s(x,y) \le \tau\}$ be exchangeable, non-increasing and right-continuous in $\tau$, bounded by $B$, and at most $\alpha_{risk}$ for large $\tau$. For
+| Prediction set | Loss |
+|---|---:|
+| {Routine} | 0.67 |
+| {Emergency} | 0.10 |
+| {Urgent} | 0.00 |
 
-$$\hat\tau = \inf\Big\{\tau : \tfrac{n}{n+1}\hat R_n(\tau) + \tfrac{B}{n+1} \le \alpha_{risk}\Big\}$$
+### 4.1 A bigger set must never cost more
 
-(with $\hat\tau = +\infty$ if the set is empty), $E[L_{n+1}(\hat\tau)] \le \alpha_{risk}$.
+Risk control only works if adding labels to a set cannot increase the loss.
 
-*Proof sketch.* Let $\hat R_{n+1}$ be the mean loss over all $n+1$ points and $\tau^* = \inf\{\tau : \hat R_{n+1}(\tau) \le \alpha_{risk}\}$. Since $L_{n+1} \le B$, we have $\hat R_{n+1}(\tau) \le \frac{n}{n+1}\hat R_n(\tau) + \frac{B}{n+1}$, so $\tau^* \le \hat\tau$ and, by monotonicity, $L_{n+1}(\hat\tau) \le L_{n+1}(\tau^*)$. The threshold $\tau^*$ is a symmetric function of the $n+1$ points, so by exchangeability $E[L_{n+1}(\tau^*)] = E[\hat R_{n+1}(\tau^*)]$, which is at most $\alpha_{risk}$ by right-continuity. $\square$
+**Proposition 3.** This holds for every set and label exactly when η is no larger than the smallest weight, w(K − 1).
 
-**Breakpoints.** $\hat R_n$ is a step function. It jumps where *any* label of a calibration point enters its set, not only the true label, because the entry of a more urgent label ends an under-triage error. The infimum is searched over all $nK$ values $s(X_i, c)$. Using only the $n$ true-label scores gives a valid but larger threshold.
+**Example of what goes wrong.** Take weights 1, 0.5, 0.1 and η = 0.2, with the truth at level 2. The empty set costs 0.1. Adding the Emergency label costs 0.2. The loss went up. So a limit such as "η at most 0.25" is not enough. `UnderTriageLoss` rejects such settings. The experiments use w(y) = (K − y)/K and η = 0.1.
 
-**Relation to split CP.** Whenever $L > 0$ the true label is missed, and $w, \eta \le 1$, so $L \le \mathbb I[y \notin \mathcal C]$. Split CP at $\alpha = \alpha_{risk}$ therefore also controls this risk, conservatively. The gain from risk control is smaller sets at the same risk budget.
+<details>
+<summary>Full proof</summary>
 
-**What it does not say.** The bound averages over patients. When urgent classes are rare, most of the budget can be spent on them: $E[L] \le \alpha_{risk}$ permits a miss rate of up to $\alpha_{risk} / (w(y)\pi_y)$ within class $y$.
+Count an empty set as under-triage. Adding labels cannot raise the most urgent level in the set, and cannot remove the true label. So a set can only move from under-triage to over-triage, from under-triage to covered, from over-triage to covered, or stay. Every move lowers the loss except possibly under-triage to over-triage, which changes it from w(y) to η.
+
+That move exists only when some label is more urgent than y, that is when y ≥ 1. So η ≤ w(y) for all y ≥ 1 is enough. It is also needed: going from the empty set to {0} makes exactly this move. ∎
+
+</details>
+
+### 4.2 Choosing the threshold
+
+Sets grow as a threshold τ grows: $`\mathcal{C}_\tau(x) = \lbrace y : s(x,y) \le \tau \rbrace`$. Let $`\hat R_n(\tau)`$ be the average loss on the n calibration patients, and B the largest possible loss (here 1). Choose the smallest threshold that satisfies
+
+```math
+\frac{n}{n+1}\, \hat R_n(\tau) + \frac{B}{n+1} \le \alpha_{risk}
+```
+
+The second term treats the unseen patient as if they had the worst possible loss. If no threshold works, it is infinite.
+
+**Theorem 1** (Angelopoulos et al., 2024). With exchangeable patients and a loss that never increases as τ grows, the expected loss on a new patient is at most $`\alpha_{risk}`$.
+
+**Example.** With n = 99 and a target of 0.05, the average calibration loss must be at most about 0.0404.
+
+<details>
+<summary>Proof sketch</summary>
+
+The theorem also needs the loss to be continuous from the right in τ, and at most the target for large τ.
+
+Imagine we could also see the new patient. Let $`\hat R_{n+1}`$ be the average loss over all n + 1 patients, and $`\tau^*`$ the smallest threshold with $`\hat R_{n+1} \le \alpha_{risk}`$.
+
+1. The new patient's loss is at most B, so $`\hat R_{n+1}(\tau) \le \frac{n}{n+1}\hat R_n(\tau) + \frac{B}{n+1}`$.
+2. Therefore $`\tau^* \le \hat\tau`$: our threshold is at least as large as the ideal one.
+3. A larger threshold never costs more, so the new patient's loss at $`\hat\tau`$ is at most their loss at $`\tau^*`$.
+4. $`\tau^*`$ treats all n + 1 patients alike. By exchangeability the new patient's expected loss at $`\tau^*`$ equals the expected average, which is at most $`\alpha_{risk}`$. ∎
+
+</details>
+
+**Where the code searches.** The average loss changes whenever *any* label of a calibration patient enters their set, not only the true label: when a more urgent label enters, an under-triage error ends. So the code searches the scores of all labels of all patients (nK values). Searching only the true-label scores is still valid but gives a larger threshold.
+
+**Compared with ordinary split conformal prediction.** The loss is never larger than 1 and is zero when the truth is covered. So split conformal prediction with the same α also keeps this risk under control, but with more room to spare. Risk control gets the same budget with smaller sets.
+
+**What it does not promise.** The limit is an average over all patients. If emergencies are 3% of patients and have weight 1, missing *every one of them* adds only 0.03 to the average, which fits inside a budget of 0.05. In general, a class with share $`\pi_y`$ of patients can have a miss rate as high as $`\alpha_{risk} / (w(y)\,\pi_y)`$.
 
 ## 5. Covariate shift
 
-Calibration data come from $P_X \times P_{Y|X}$ and the test point from $\tilde P_X \times P_{Y|X}$, with $\tilde P_X \ll P_X$ and $w = d\tilde P_X / dP_X$.
+**The problem.** The calibration patients come from one clinic, the new patients from another with a different mix, for example more elderly people. Exchangeability fails.
 
-**Lemma 2** (Tibshirani et al., 2019). Let $p_i^w = w(X_i) / (\sum_{j \le n} w(X_j) + w(X_{n+1}))$ for $i \le n+1$. The set $\{y : s(X_{n+1}, y) \le \hat q^w(X_{n+1})\}$, with $\hat q^w$ the $(1-\alpha)$-quantile of $\sum_{i \le n} p_i^w \delta_{S_i} + p_{n+1}^w \delta_{\infty}$, has coverage at least $1 - \alpha$ under $\tilde P_X \times P_{Y|X}$.
+**The key condition.** The mix of patients may change, but the meaning of their measurements may not: for the same measurements x, the chance of each label stays the same.
 
-*Proof sketch.* The joint density of the $n+1$ points is $w(x_{n+1}) \prod_{i \le n+1} f(z_i)$ with $f$ the source density. The product is symmetric, so given the unordered set of points $\{z_1, \dots, z_{n+1}\}$, the probability that $z_i$ is the test point is proportional to $w(x_i)$. Conditionally on that set, $S_{n+1}$ is a draw from $\sum_i p_i^w \delta_{S_i}$ and lies at or below its $(1-\alpha)$-quantile with probability at least $1 - \alpha$. Moving the mass at $S_{n+1}$ to $+\infty$ does not change whether $S_{n+1}$ lies at or below the quantile, by the argument of Lemma 1. $\square$
+**The fix** (Tibshirani et al., 2019). Count calibration patients who are common in the new clinic more, and those who are rare there less. The weight w(x) says how much more common patient x is now.
 
-The weights enter only through ratios, so $w$ is needed only up to a constant.
+**Example.** Elderly patients were 20% of calibration and are 40% now. Each elderly calibration patient gets weight 2, and each other patient gets weight 0.75.
 
-**Exponential tilting.** For $X \sim N(0, \Sigma)$ and $\tilde p(x) \propto p(x)e^{\beta^\top x}$, completing the square gives $\tilde P_X = N(\Sigma\beta, \Sigma)$ and $w^*(x) \propto e^{\beta^\top x}$. An independent Bernoulli($p$) coordinate stays Bernoulli, with its odds multiplied by $e^{\beta_j}$. The generator uses both facts, so shifted samples are exact and the oracle weight has no approximation error.
+**Lemma 2.** Give each of the n calibration patients, and the new patient, a share of the total weight:
 
-**Effective sample size.** The weighted empirical distribution function $\hat F_w(t) = \sum_i w_i \mathbb I[S_i \le t] / \sum_i w_i$ estimates $\tilde F(t)$. The delta method gives
+```math
+p_i = \frac{w(X_i)}{\sum_{j \le n} w(X_j) + w(X_{n+1})}
+```
 
-$$\mathrm{Var}\big(\hat F_w(t)\big) \approx \frac{E\big[w^2(\mathbb I[S \le t] - \tilde F(t))^2\big]}{n\,E[w]^2} \approx \frac{\tilde F(t)(1 - \tilde F(t))}{n_{eff}}, \qquad n_{eff} = \frac{(\sum_i w_i)^2}{\sum_i w_i^2}.$$
+Put each calibration share on that patient's score, and the new patient's share on +∞. The threshold is the smallest score at which the running total reaches 1 − α. The resulting sets cover the true label with probability at least 1 − α in the new clinic.
 
-The second step treats $w^2$ as uncorrelated with the squared residual, so $n_{eff}$ is a guide to the spread of realized coverage and not an exact law; the Beta law of Section 1.2 does not carry over. For the Gaussian tilt, $n_{eff}/n \to E[w]^2/E[w^2] = e^{-\beta^\top\Sigma\beta}$, which decays exponentially in the squared shift.
+Only ratios of weights matter, so w is needed only up to a constant factor.
 
-**Infinite thresholds.** $\hat q^w(x)$ is finite if and only if $w(x) \le \frac{\alpha}{1-\alpha}\sum_i w(X_i)$. With equal weights this is $n \ge 1/\alpha - 1$. The condition is the same as $p_{n+1}^w(x) \le \alpha$. When the normalized weight of the test point itself exceeds $\alpha$, the calibration points together carry less than $1-\alpha$ of the mass, no finite threshold is valid, and the set is the full label space. This is a finite-sample abstention rule: coverage is kept by giving no information and leaving the case to a clinician. It becomes frequent under strong shift, when a few points dominate the weights and $n_{eff}$ collapses.
+<details>
+<summary>Proof sketch</summary>
 
-**Estimated ratios.** With $\hat w$ in place of $w$, the guarantee applies to the distribution $\hat P_X \propto \hat w\,P_X$ instead of $\tilde P_X$, so coverage under $\tilde P$ can fall short by up to $d_{TV}(\hat P_X, \tilde P_X)$ for a fixed $\hat w$. For exponential tilting the log ratio is linear in $x$ and the logistic domain classifier is correctly specified, which favours the estimated method in the synthetic experiment. In these experiments $\hat w$ is also fitted on the same covariates that are weighted, so the fixed-$\hat w$ statement is itself an approximation.
+The chance of seeing these n + 1 patients, with the last one from the new clinic, is the new patient's weight times a product that does not depend on the order. So, knowing which n + 1 patients appeared but not which one is new, patient i is the new one with probability $`p_i`$. The new patient's score is then a draw from the weighted scores, and lies at or below their (1 − α) point with probability at least 1 − α. As in Lemma 1, moving the new patient's share to +∞ does not change whether their score is at or below that point. ∎
+
+</details>
+
+### How much data is left after weighting?
+
+Unequal weights waste data. The **Kish effective sample size** says how many equally weighted patients the weighted sample is worth:
+
+```math
+n_{eff} = \frac{\big(\sum_i w_i\big)^2}{\sum_i w_i^2}
+```
+
+**Example.** Four patients with equal weights are worth 4. With weights 5, 1, 1, 1 they are worth about 2.3.
+
+A smaller effective sample means coverage varies more between calibration sets. This is a guide, not an exact law: the Beta distribution of Section 1.2 no longer applies.
+
+<details>
+<summary>Where the formula comes from</summary>
+
+The weighted share of scores below a value t is an estimate of the new clinic's true share F(t). A first-order (delta method) calculation gives its variance:
+
+```math
+\mathrm{Var} \approx \frac{E\big[w^2 (\mathbb{1}[S \le t] - F(t))^2\big]}{n\, E[w]^2} \approx \frac{F(t)\,(1-F(t))}{n_{eff}}
+```
+
+The second step assumes that the squared weight is unrelated to the squared error.
+
+</details>
+
+### When the method gives up
+
+The threshold is finite only if
+
+```math
+w(x) \le \frac{\alpha}{1-\alpha} \sum_{i \le n} w(X_i)
+```
+
+In words: if the new patient's own share of the weight is larger than α, no finite threshold is valid. The method then returns **every label**. This is deliberate. It keeps coverage by giving no information and leaving the case to a clinician. It happens often when the shift is strong.
+
+### The synthetic experiment
+
+The generator tilts the patient mix by a factor $`e^{\beta^\top x}`$. For normally distributed measurements with covariance Σ, this only moves the mean from 0 to Σβ. The yes/no subgroup flag stays yes/no, with its odds multiplied by $`e^{\beta_j}`$. So shifted patients can be sampled exactly, and the true weights are known. The effective share of the sample shrinks as
+
+```math
+\frac{n_{eff}}{n} \to e^{-\beta^\top \Sigma \beta}
+```
+
+### When the weights are estimated
+
+In practice w is unknown and is estimated with a second model that tells the two clinics apart. The guarantee then holds for the clinic that the *estimated* weights describe. Coverage in the real new clinic can fall short by at most the total variation distance between the two. In the synthetic experiment this model has exactly the right form, which favours the estimate. The estimate is also fitted on the same measurements it then weights, so even this statement is approximate.
 
 ## 6. Guarantees for the escalation policy
 
-Let $\mathcal H = \{0, \dots, h\}$ be the high-acuity classes. AUTO requires $|\mathcal C| = 1$ and $\mathcal C \cap \mathcal H = \emptyset$, so an auto-handled patient with $Y \in \mathcal H$ is always miscovered, and is an under-triage error.
+Let the high-acuity classes be $`H = \lbrace 0, \dots, h \rbrace`$. A patient is handled automatically (AUTO) only if the set has exactly one label and that label is not high-acuity. So a high-acuity patient who is handled automatically was always missed by the set.
 
-**Corollary.**
+**Corollary.** The chance of automatically handling a high-acuity patient is limited as follows:
 
-1. Mondrian CP: $P(\mathrm{AUTO} \mid Y = y) \le \alpha_y$ for every $y \in \mathcal H$.
-2. Marginal CP: $P(\mathrm{AUTO} \mid Y \in \mathcal H) \le \alpha / P(Y \in \mathcal H)$.
-3. Risk control: $P(\mathrm{AUTO} \mid Y \in \mathcal H) \le \alpha_{risk} / (w(h)\,P(Y \in \mathcal H))$.
+| Method | Limit |
+|---|---|
+| Mondrian | at most $`\alpha_y`$ for each high-acuity class y |
+| Marginal | at most $`\alpha / P(Y \in H)`$ |
+| Risk control | at most $`\alpha_{risk} / (w(h)\, P(Y \in H))`$ |
 
-*Proof.* (1) is Proposition 2. (2) follows from $P(\mathrm{AUTO}, Y \in \mathcal H) \le P(Y \notin \mathcal C) \le \alpha$. (3) follows from $w(h)\,\mathbb I[\mathrm{AUTO}, Y \in \mathcal H] \le L(\mathcal C, Y)$ and Theorem 1. $\square$
+**Example.** If high-acuity patients are 10% of all patients and α = 0.10, the marginal limit is 0.10/0.10 = 1. That is no limit at all.
 
-Only the first bound does not depend on prevalence. For rare emergencies the other two are close to vacuous. A loss whose severity weights grow with inverse class prevalence would tighten the third.
+Only the Mondrian limit is unaffected by how rare the class is. Weights that grow as a class gets rarer would tighten the risk-control limit.
 
-**Softmax thresholds.** The baseline sends a case to AUTO when the argmax is not high acuity and $\max_y \hat p_y(x) \ge t$. Choosing the smallest $t$ whose empirical miss rate on $\mathcal D_{cal}$ is at most $\alpha$ is a plug-in rule. With $n_{\mathcal H}$ high-acuity calibration cases it allows $m = \lfloor \alpha n_{\mathcal H} \rfloor$ misses, and by exchangeability the expected miss rate on a new high-acuity case can be as large as $(m+1)/(n_{\mathcal H}+1)$, which can exceed $\alpha$. Requiring $m + 1 \le \alpha(n_{\mathcal H}+1)$ instead gives a valid rule, which is conformal risk control for the miss indicator within $\mathcal H$. Reading a threshold off the test curve has no guarantee of either kind, and a Clopper-Pearson bound at the selected point is invalid because the selection used the same labels.
+<details>
+<summary>Proof</summary>
 
-The bounds of the corollary average over calibration sets; the Clopper-Pearson bound on a test split addresses the complementary question of one deployed threshold.
+The Mondrian line is Proposition 2. The marginal line holds because being AUTO and high-acuity implies being missed, which happens with probability at most α. The risk-control line holds because such a case has loss at least w(h), and Theorem 1 limits the average loss. ∎
+
+</details>
+
+### Softmax thresholds
+
+The baseline handles a case automatically when the top label is not high-acuity and its probability is at least a threshold t.
+
+- **Tuning t on calibration data** means picking the smallest t whose miss rate there is at most α. This is not a guarantee. With 25 high-acuity patients and α = 0.10, it allows 2 misses, and the expected miss rate on a new patient can reach 3/26, about 0.115.
+- **The valid version** allows m misses only if $`m + 1 \le \alpha\,(n_H + 1)`$, where $`n_H`$ is the number of high-acuity calibration patients. This is risk control applied to misses.
+- **Reading t off the test results** gives no guarantee of either kind, and a Clopper-Pearson bound at that point is not valid, because the same labels were used to choose it.
+
+The limits in the table average over calibration sets. The Clopper-Pearson bound on a test split answers a different question: how bad could one deployed threshold be?
 
 ## 7. Implementation notes
 
 Three points refine the original specification of this project.
 
-1. **CTG version and label leakage.** OpenML `data_id=1466` carries only the 10-class morphologic pattern. The fetal state used as acuity label is in `data_id=1560`, which has the same rows. Its columns V26 to V35 indicate the morphologic pattern assigned by the same experts and nearly determine the fetal state, so these 10 columns are dropped.
-2. **Monotonicity of the loss.** Bounding $\eta$ by a constant such as 0.25 is not sufficient. The loss is non-increasing in the set if and only if $\eta \le \min_y w(y)$ (Section 4), and `UnderTriageLoss` enforces this.
-3. **Breakpoints for risk control.** The empirical risk changes when any label of a calibration point enters its set. The threshold is searched over the scores of all $nK$ point-label pairs, not only the $n$ true-label scores; the smaller grid is valid but conservative.
+1. **CTG version and label leakage.** OpenML `data_id=1466` has only the 10-class shape pattern as its label. The fetal state used here as acuity is in `data_id=1560`, which has the same rows. Its columns V26 to V35 record the shape pattern chosen by the same experts, and nearly give away the fetal state, so these 10 columns are removed.
+2. **The loss.** η must be at most the smallest weight (Section 4). A fixed limit such as 0.25 is not enough.
+3. **Risk-control search.** The threshold is searched over the scores of all labels, not only the true ones (Section 4).
 
 ## 8. Limitations and failure modes
 
-**Concept drift.** Every result assumes that $P_{Y|X}$ is the same at calibration and test time. Weighting by $w(x)$ corrects a change in the patient mix, not a change in what a given presentation means, such as a new pathogen or a revised triage protocol. No method here detects or repairs that.
-
-**Support mismatch.** If the target puts mass where the source has none, $w$ does not exist. A domain classifier still returns finite numbers. The disjoint-cohort arm of experiment 4 shows the outcome: the threshold is infinite for most patients, so high coverage there reflects full label sets and not a valid correction.
-
-**Small strata.** Mondrian CP needs $n_y \ge \lceil 1/\alpha_y \rceil - 1$ per class. Just above that size the threshold is close to the largest score in the class, so sets are large and vary between calibration draws.
-
-**Dependent rows.** The 2,126 CTG rows are overlapping segments of 352 recordings made on 48 dates. Random row splits satisfy exchangeability within this collection of rows, but the guarantee is then about another segment from the same recordings, not about a new patient. Experiment 2 repeats the analysis with whole dates assigned to splits; accuracy falls and coverage varies more between splits (README, Exchangeability audit). With few dates per split, the blocks and not the rows determine the effective calibration size.
-
-**Average guarantees.** Marginal, class-conditional and risk-control statements average over the calibration draw and over patients within the stated group. They do not give a guarantee for an individual or for an unlisted subgroup.
+| Limitation | What it means |
+|---|---|
+| Concept drift | All results assume the same measurements mean the same thing at calibration and at test time. A new disease or a new triage rule breaks this, and weighting cannot detect or repair it. |
+| Support mismatch | If the new clinic has kinds of patients that calibration never saw, no valid weight exists. A second model still returns numbers. In the disjoint-cohort test of experiment 4 most thresholds are infinite, so the high coverage there comes from full sets, not from a correction. |
+| Small classes | Just above the minimum size, a class threshold is close to its largest score. Sets are large and vary between calibration sets. |
+| Dependent rows | The 2,126 CTG rows are overlapping pieces of 352 recordings made on 48 dates. Splitting by row gives guarantees about another piece of a known recording, not about a new patient. Splitting by date lowers accuracy and makes coverage vary more (see the README, "Exchangeability audit"). |
+| Averages only | Every guarantee is an average over calibration sets and over a group of patients. None applies to one individual, or to a subgroup that was not calibrated. |
 
 ## References
 

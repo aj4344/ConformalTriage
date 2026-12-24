@@ -32,9 +32,9 @@ def _check_counts(m: int, n: int, delta: float) -> None:
 
 
 def clopper_pearson_upper(m: int, n: int, delta: float = 0.05) -> float:
-    r"""Exact one-sided upper confidence bound on a binomial proportion.
+    """Exact one-sided upper confidence bound on a binomial proportion.
 
-    :math:`u = F^{-1}_{\mathrm{Beta}(m+1,\,N-m)}(1-\delta)`, and 1 when ``m == N``
+    u = the (1 − δ) quantile of Beta(m + 1, N − m), and 1 when ``m == N``
     (Clopper and Pearson, 1934). ``P(p <= u) >= 1 - delta`` for i.i.d. trials.
 
     Parameters
@@ -53,13 +53,13 @@ def clopper_pearson_upper(m: int, n: int, delta: float = 0.05) -> float:
 
 
 def hoeffding_upper(m: int, n: int, delta: float = 0.05) -> float:
-    r"""One-sided Hoeffding bound :math:`\min(1, m/N + \sqrt{\ln(1/\delta)/(2N)})`."""
+    """One-sided Hoeffding bound min(1, m/N + √(ln(1/δ) / 2N))."""
     _check_counts(m, n, delta)
     return min(1.0, m / n + math.sqrt(math.log(1 / delta) / (2 * n)))
 
 
 def kish_effective_sample_size(weights: ArrayLike) -> float:
-    r"""Kish (1965): :math:`n_{eff} = (\sum_i w_i)^2 / \sum_i w_i^2`; 0 if all weights are 0."""
+    """Kish (1965): n_eff = (Σ wᵢ)² / Σ wᵢ²; 0 if all weights are 0."""
     w = np.asarray(weights, dtype=np.float64)
     peak = float(w.max(initial=0.0))
     if peak <= 0:
@@ -69,9 +69,9 @@ def kish_effective_sample_size(weights: ArrayLike) -> float:
 
 
 def expected_calibration_error(probs: FloatArray, y: IntArray, n_bins: int = 15) -> float:
-    r"""Top-label ECE with equal-width bins (Guo et al., 2017).
+    """Top-label ECE with equal-width bins (Guo et al., 2017).
 
-    :math:`\sum_b \frac{|B_b|}{N} |\mathrm{acc}(B_b) - \mathrm{conf}(B_b)|`.
+    Σ_b (|B_b| / N) · |acc(B_b) − conf(B_b)|.
     """
     confidence = probs.max(axis=1)
     correct = probs.argmax(axis=1) == y
@@ -81,7 +81,7 @@ def expected_calibration_error(probs: FloatArray, y: IntArray, n_bins: int = 15)
 
 
 def top_label_brier(probs: FloatArray, y: IntArray) -> float:
-    r"""Top-label Brier score :math:`N^{-1}\sum_i (\max_y \hat p_y(x_i) - 1[\hat y_i = y_i])^2`."""
+    """Top-label Brier score mean over i of (max_y p̂_y(xᵢ) − 1[ŷᵢ = yᵢ])²."""
     correct = probs.argmax(axis=1) == y
     return float(np.mean((probs.max(axis=1) - correct) ** 2))
 
@@ -98,7 +98,7 @@ def class_conditional_coverage(sets: BoolArray, y: IntArray) -> FloatArray:
 
 
 def worst_class_coverage_gap(sets: BoolArray, y: IntArray, alphas: ArrayLike) -> float:
-    r"""Worst shortfall :math:`\max_y \max(0, (1-\alpha_y) - \widehat{\mathrm{Cov}}_y)`."""
+    """Worst shortfall max_y max(0, (1 − α_y) − coverage_y)."""
     coverage = class_conditional_coverage(sets, y)
     target = 1 - np.broadcast_to(np.asarray(alphas, dtype=float), coverage.shape)
     gap = (target - coverage)[~np.isnan(coverage)]
@@ -108,7 +108,7 @@ def worst_class_coverage_gap(sets: BoolArray, y: IntArray, alphas: ArrayLike) ->
 def size_stratified_coverage_violation(
     sets: BoolArray, y: IntArray, alpha: float, min_count: int = 1
 ) -> float:
-    r"""SSCV (Angelopoulos et al., 2021): :math:`\sup_j |\widehat{\mathrm{Cov}}_j - (1-\alpha)|`.
+    """SSCV (Angelopoulos et al., 2021): max_j |coverage_j − (1 − α)|.
 
     Strata are the realized set sizes ``0, ..., K``. Strata with fewer than ``min_count``
     points are skipped, since their empirical coverage is mostly noise.

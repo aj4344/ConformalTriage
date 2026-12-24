@@ -22,7 +22,7 @@ METHODS_EXP3 = {"crc": "Conformal risk control", "split": "Split CP (LAC)",
 METHODS_EXP4 = {"split": "Split CP", "oracle": "Weighted CP, oracle ratio",
                 "estimated": "Weighted CP, estimated ratio",
                 "estimated_clipped": "Weighted CP, estimated ratio, capped at 10"}
-METHODS_EXP5 = {"softmax_tuned": "Softmax threshold, tuned on D_cal",
+METHODS_EXP5 = {"softmax_tuned": "Softmax threshold, tuned on calibration data",
                 "softmax_hindsight": "Softmax Threshold (hindsight oracle, non-deployable)",
                 "marginal_aps": "Marginal APS",
                 "mondrian_aps": "Mondrian APS", "crc": "Conformal risk control"}
@@ -289,7 +289,7 @@ def _shift_section(s: dict[str, Any]) -> list[str]:
         cells += [_ms(ctg[d][m]["coverage"]) if m in ctg[d] else "undefined"
                   for d in ("overlap", "disjoint")]
         rows.append([label, *cells])
-    for name, key in (("Oracle n_eff / n", "ess_fraction"),
+    for name, key in (("Oracle, effective share of sample", "ess_fraction"),
                       ("Oracle, share of infinite thresholds", "infinite_rate")):
         rows.append([name, *[f"{dgp[b]['oracle'][key]['mean']:.3f}" for b in shown],
                      f"{ctg['overlap']['oracle'][key]['mean']:.3f}", "undefined"])
@@ -302,9 +302,10 @@ def _shift_section(s: dict[str, Any]) -> list[str]:
         _md_table(["Method", *shown, "CTG overlapping", "CTG disjoint"], rows), "",
         f"At ‖β‖ = 2.4, {_pct(worst['oracle']['infinite_rate']['mean'])} of the oracle "
         "thresholds are infinite. This is the finite-sample abstention rule of weighted "
-        "conformal prediction at work: when the test point's own normalized weight "
-        "p_{n+1}(x) exceeds α, no finite threshold is valid, so the method returns every label "
-        "and leaves the decision to a physician. It becomes frequent as n_eff / n falls to "
+        "conformal prediction at work: when the new patient's own share of the total weight "
+        "exceeds α, no finite threshold is valid, so the method returns every label and leaves "
+        "the decision to a physician. It becomes frequent as the effective share of the "
+        "calibration sample (Kish n_eff / n) falls to "
         f"{worst['oracle']['ess_fraction']['mean']:.3f}. Capping estimated weights at "
         f"{cfg['max_weight_clipped']:.0f} removes the abstentions and lets coverage drop to "
         f"{worst['estimated_clipped']['coverage']['mean']:.3f}.", "",
@@ -333,14 +334,16 @@ def _escalation_section(s: dict[str, Any]) -> list[str]:
         f"{_pct(1 - cfg['delta'], 0)} Clopper-Pearson bound per test split, averaged.", "",
         _md_table(["Policy", "Auto", "Miss rate", "Miss UCB"], rows), "",
         "**Two softmax baselines.** The primary one picks the smallest threshold whose miss rate "
-        "on D_cal is at most the stated level and is then evaluated once on D_test, so it uses "
+        "on the calibration split is at most the stated level and is then evaluated once on the "
+        "test split, so it uses "
         "the same labels as the conformal methods and never sees the test split. Its "
         "Clopper-Pearson bound is valid because the threshold is fixed before testing. The rule "
         "itself carries no finite-sample guarantee: it equates the empirical and the true miss "
         "rate and omits the +1 correction. On CTG its test miss rate at level 0.02 is "
         f"{tuned['0.02']['miss_rate']['mean']:.3f} ± {tuned['0.02']['miss_rate']['se']:.3f} "
-        "(standard error). The hindsight curve sweeps fixed thresholds on D_test. Choosing a "
-        "point on it uses the test labels, so neither the point nor a bound computed there is "
+        "(standard error). The hindsight curve sweeps fixed thresholds on the test split. "
+        "Choosing a point on it uses the test labels, so neither the point nor a bound "
+        "computed there is "
         "valid for new patients; it is shown for reference only.", "",
         "**Conformal routing does not give a better frontier on CTG.** At a miss rate of "
         f"{tuned['0.05']['miss_rate']['mean']:.3f} the tuned softmax threshold automates "
