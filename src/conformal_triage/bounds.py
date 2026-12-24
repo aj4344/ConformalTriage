@@ -81,7 +81,7 @@ def expected_calibration_error(probs: FloatArray, y: IntArray, n_bins: int = 15)
 
 
 def top_label_brier(probs: FloatArray, y: IntArray) -> float:
-    """Top-label Brier score mean over i of (max_y p̂_y(xᵢ) − 1[ŷᵢ = yᵢ])²."""
+    """Top-label Brier score: mean over i of (max_y p̂_y(xᵢ) − 1[ŷᵢ = yᵢ])²."""
     correct = probs.argmax(axis=1) == y
     return float(np.mean((probs.max(axis=1) - correct) ** 2))
 

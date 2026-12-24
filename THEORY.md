@@ -70,9 +70,10 @@ The two events "new score ≤ $`S_{(k)}`$" and "new score ≤ $`S'_{(k)}`$" are 
 By exchangeability every one of the n + 1 scores is equally likely to be the new one, so
 
 ```text
-P( new score ≤ S'(k) )  =  expected number of the n+1 scores that are ≤ S'(k),  divided by n+1
-                        ≥  k / (n+1)
-                        ≥  1 − α
+P( new score ≤ S'(k) )
+    =  (expected number of scores ≤ S'(k))  /  (n+1)
+    ≥  k / (n+1)
+    ≥  1 − α
 ```
 
 Without ties the first inequality is an equality, and k/(n + 1) < 1 − α + 1/(n + 1). ∎
@@ -269,11 +270,11 @@ Imagine we could also see the new patient. Let $`\hat R_{n+1}`$ be the average l
 
 </details>
 
-**Where the code searches.** The average loss changes whenever *any* label of a calibration patient enters their set, not only the true label: when a more urgent label enters, an under-triage error ends. So the code searches the scores of all labels of all patients (nK values). Searching only the true-label scores is still valid but gives a larger threshold.
+**Where the code searches.** The average loss changes whenever *any* label of a calibration patient enters their set, not only the true label: when a more urgent label enters, an under-triage error ends. So the code searches the scores of all labels of all patients (nK values). Searching only the true-label scores is still valid but can give a larger threshold.
 
-**Compared with ordinary split conformal prediction.** The loss is never larger than 1 and is zero when the truth is covered. So split conformal prediction with the same α also keeps this risk under control, but with more room to spare. Risk control gets the same budget with smaller sets.
+**Compared with ordinary split conformal prediction.** The loss is never larger than 1 and is zero when the truth is covered. So split conformal prediction with the same α also keeps this risk under control, but with more room to spare. Risk control uses the budget more fully, so for the same score its sets are never larger.
 
-**What it does not promise.** The limit is an average over all patients. If emergencies are 3% of patients and have weight 1, missing *every one of them* adds only 0.03 to the average, which fits inside a budget of 0.05. In general, a class with share $`\pi_y`$ of patients can have a miss rate as high as $`\alpha_{risk} / (w(y)\,\pi_y)`$.
+**What it does not promise.** The limit is an average over all patients. If emergencies are 3% of patients and have weight 1, missing *every one of them* adds only 0.03 to the average, which fits inside a budget of 0.05. In general, a class with share $`\pi_y`$ of patients can be under-triaged as often as $`\alpha_{risk} / (w(y)\,\pi_y)`$.
 
 ## 5. Covariate shift
 
@@ -291,7 +292,7 @@ Imagine we could also see the new patient. Let $`\hat R_{n+1}`$ be the average l
 p_i = \frac{w(X_i)}{\sum_{j \le n} w(X_j) + w(X_{n+1})}
 ```
 
-Put each calibration share on that patient's score, and the new patient's share on +∞. The threshold is the smallest score at which the running total reaches 1 − α. The resulting sets cover the true label with probability at least 1 − α in the new clinic.
+Put each calibration share on that patient's score, and the new patient's share on +∞. The threshold is the smallest score at which the running total reaches 1 − α. If w is the true weight and the key condition holds, the resulting sets cover the true label with probability at least 1 − α in the new clinic.
 
 Only ratios of weights matter, so w is needed only up to a constant factor.
 
@@ -339,7 +340,7 @@ In words: if the new patient's own share of the weight is larger than α, no fin
 
 ### The synthetic experiment
 
-The generator tilts the patient mix by a factor $`e^{\beta^\top x}`$. For normally distributed measurements with covariance Σ, this only moves the mean from 0 to Σβ. The yes/no subgroup flag stays yes/no, with its odds multiplied by $`e^{\beta_j}`$. So shifted patients can be sampled exactly, and the true weights are known. The effective share of the sample shrinks as
+The generator tilts the patient mix by a factor $`e^{\beta^\top x}`$. For normally distributed measurements with covariance Σ, this only moves the mean from 0 to Σβ. The yes/no subgroup flag stays yes/no, with its odds multiplied by $`e^{\beta_j}`$. So shifted patients can be sampled exactly, and the true weights are known. The experiments do not shift the flag, so the effective share of the sample shrinks as
 
 ```math
 \frac{n_{eff}}{n} \to e^{-\beta^\top \Sigma \beta}
@@ -353,7 +354,7 @@ In practice w is unknown and is estimated with a second model that tells the two
 
 Let the high-acuity classes be $`H = \lbrace 0, \dots, h \rbrace`$. A patient is handled automatically (AUTO) only if the set has exactly one label and that label is not high-acuity. So a high-acuity patient who is handled automatically was always missed by the set.
 
-**Corollary.** The chance of automatically handling a high-acuity patient is limited as follows:
+**Corollary.** Among high-acuity patients, the chance of being handled automatically is limited as follows:
 
 | Method | Limit |
 |---|---|
