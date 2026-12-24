@@ -161,7 +161,7 @@ def check_emoji() -> list[str]:
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT,
                             capture_output=True, text=True, check=True).stdout.split()
     emoji = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f\u2b50\u2b55]")
-    return [f"{f}: emoji" for f in listed if not f.endswith((".png", ".pdf"))
+    return [f"{f}: emoji" for f in listed if not f.endswith((".png", ".pdf", ".xlsx"))
             and (ROOT / f).exists() and emoji.search((ROOT / f).read_text())]
 
 
