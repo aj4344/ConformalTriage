@@ -67,10 +67,10 @@ class _ScorePredictor:
 
 
 class SplitConformalPredictor(_ScorePredictor):
-    r"""Marginal split conformal prediction (Vovk et al., 2005).
+    """Marginal split conformal prediction (Vovk et al., 2005).
 
-    :math:`\mathcal C(x) = \{y : s(x, y) \le \hat q_\alpha\}`, with guarantee
-    :math:`P(Y_{n+1} \in \mathcal C(X_{n+1})) \ge 1 - \alpha` under exchangeability.
+    C(x) = {y : s(x, y) ≤ q̂}, with guarantee
+    P(Y_new ∈ C(X_new)) ≥ 1 − α under exchangeability.
     """
 
     def __init__(
@@ -95,12 +95,12 @@ class SplitConformalPredictor(_ScorePredictor):
 
 
 class MondrianConformalPredictor(_ScorePredictor):
-    r"""Class-conditional (Mondrian) conformal prediction (Vovk et al., 2005; Vovk, 2012).
+    """Class-conditional (Mondrian) conformal prediction (Vovk et al., 2005; Vovk, 2012).
 
-    Each class has its own threshold :math:`\hat q_y`, computed from the calibration points
-    with label y at level :math:`\alpha_y`, and
-    :math:`\mathcal C(x) = \{y : s(x, y) \le \hat q_y\}`. Guarantee:
-    :math:`P(Y \in \mathcal C(X) \mid Y = y) \ge 1 - \alpha_y` for every class.
+    Each class has its own threshold q̂_y, computed from the calibration points
+    with label y at level α_y, and
+    C(x) = {y : s(x, y) ≤ q̂_y}. Guarantee:
+    P(Y ∈ C(X) | Y = y) ≥ 1 − α_y for every class.
 
     Parameters
     ----------
@@ -161,14 +161,15 @@ class MondrianConformalPredictor(_ScorePredictor):
 def crc_threshold(
     scores: FloatArray, y: IntArray, loss: UnderTriageLoss, alpha_risk: float
 ) -> float:
-    r"""Exact conformal-risk-control threshold (Angelopoulos et al., 2024, Theorem 1).
+    """Exact conformal-risk-control threshold (Angelopoulos et al., 2024, Theorem 1).
 
-    .. math:: \hat\tau = \inf\Big\{\tau : \frac{n}{n+1}\hat R_n(\tau)
-       + \frac{B}{n+1} \le \alpha_{risk}\Big\}.
+    ::
 
-    :math:`\hat R_n` is a right-continuous step function that changes only where some label
-    of some calibration point enters its set, so the candidates are all ``n * K`` values
-    ``s(X_i, c)``. The true-label scores alone are not enough: the under-triage indicator
+        τ̂ = smallest τ with  n/(n+1) · R̂_n(τ) + B/(n+1) ≤ α_risk
+
+    The mean calibration loss R̂_n is a right-continuous step function that changes only where
+    some label of some calibration point enters its set, so the candidates are all ``n * K``
+    values ``s(X_i, c)``. The true-label scores alone are not enough: the under-triage indicator
     can switch off when a label more urgent than ``Y_i`` enters. The risk at every
     breakpoint is obtained from one sort and a cumulative sum of loss decrements.
 
@@ -209,10 +210,10 @@ def crc_threshold(
 
 
 class ConformalRiskController(_ScorePredictor):
-    r"""Conformal risk control for a monotone bounded loss (Angelopoulos et al., 2024).
+    """Conformal risk control for a monotone bounded loss (Angelopoulos et al., 2024).
 
-    Uses the nested family :math:`\mathcal C_\tau(x) = \{y : s(x, y) \le \tau\}`. Guarantee:
-    :math:`E[L(\mathcal C_{\hat\tau}(X_{n+1}), Y_{n+1})] \le \alpha_{risk}`.
+    Uses the nested family C_τ(x) = {y : s(x, y) ≤ τ}. Guarantee:
+    E[loss on a new patient] ≤ α_risk.
     """
 
     def __init__(
@@ -239,12 +240,13 @@ class ConformalRiskController(_ScorePredictor):
 
 
 class DomainClassifierRatio:
-    r"""Density ratio estimated by L2-regularized logistic regression.
+    """Density ratio estimated by L2-regularized logistic regression.
 
     With D = 0 for source and D = 1 for target covariates (Tibshirani et al., 2019, Sec. 2.3),
 
-    .. math:: \hat w(x) = \frac{\hat P(D=1 \mid x)}{1 - \hat P(D=1 \mid x)}
-       \cdot \frac{n_{src}}{n_{tgt}} .
+    ::
+
+        ŵ(x) = P̂(D=1 | x) / (1 − P̂(D=1 | x)) · n_src / n_tgt
 
     The model is fitted by Newton's method on standardized covariates; the intercept is not
     penalized. A linear logit is exactly right for exponential tilting and only an
@@ -317,14 +319,14 @@ class DomainClassifierRatio:
 
 
 class WeightedShiftConformalPredictor(_ScorePredictor):
-    r"""Weighted split conformal prediction under covariate shift (Tibshirani et al., 2019).
+    """Weighted split conformal prediction under covariate shift (Tibshirani et al., 2019).
 
     Parameters
     ----------
     alpha : float
         Target miscoverage.
     density_ratio : callable, optional
-        Oracle :math:`w(x) = d\tilde P_X/dP_X(x)`, known up to a constant. If omitted, the
+        Oracle w(x) = target density / source density, known up to a constant. If omitted, the
         ratio is estimated by `DomainClassifierRatio` from the ``x_target`` passed to
         `calibrate`; the coverage guarantee then holds only up to the estimation error.
     l2, max_weight

@@ -216,18 +216,20 @@ _DGP_FEATURES = (
 
 
 class ClinicalShiftDGP:
-    r"""Five-level triage generator with exact exponential covariate tilting.
+    """Five-level triage generator with exact exponential covariate tilting.
 
     Covariates (standardized units):
 
     * ``x[0:5]`` (age, shock index, SpO2 deficit, fever, pain/mental score) follow
-      :math:`N(0, \Sigma)` with exchangeable correlation ``rho``;
+      N(0, Σ) with exchangeable correlation ``rho``;
     * ``x[5]`` is a Bernoulli(``p_noisy``) subgroup flag, independent of the rest, marking
       records with regional or transcription noise.
 
     Labels follow a heteroscedastic ordered probit on a latent severity,
 
-    .. math:: Z \mid x \sim N(a_g\,\theta^\top x_{0:5},\; \sigma_g^2 e^{2\gamma\,age}),
+    ::
+
+        Z | x  ~  Normal( a_g · θ·x[0:5],  σ_g² · exp(2γ·age) )
 
     with a weaker signal and larger noise in the flagged subgroup, and noise that grows with
     age (atypical presentation in older patients). Level 0 is the largest Z. The cutpoints
@@ -235,10 +237,10 @@ class ClinicalShiftDGP:
     ``prevalence``. The heteroscedasticity is deliberate: it makes difficulty depend on the
     covariates being shifted, without which a covariate shift need not harm coverage.
 
-    Tilting: :math:`\tilde p_X(x) \propto p_X(x) e^{\beta^\top x}` has the closed form
-    :math:`N(\Sigma\beta_{0:5}, \Sigma)` times a Bernoulli with odds multiplied by
-    :math:`e^{\beta_5}`. Shifted data are therefore sampled exactly, :math:`P_{Y|X}` is
-    unchanged, and :math:`w^*(x) = e^{\beta^\top x}` is the density ratio up to a constant.
+    Tilting: p̃(x) ∝ p(x) · exp(β·x) has the closed form
+    N(Σβ[0:5], Σ) times a Bernoulli with odds multiplied by
+    exp(β[5]). Shifted data are therefore sampled exactly, P(Y | X) is
+    unchanged, and w*(x) = exp(β·x) is the density ratio up to a constant.
     """
 
     theta = np.array([0.35, 0.45, 0.40, 0.20, 0.45])
@@ -319,13 +321,13 @@ class ClinicalShiftDGP:
         return x, self.sample_y(x, rng)
 
     def density_ratio(self, x: FloatArray, beta: ArrayLike) -> FloatArray:
-        r"""Oracle ratio :math:`w^*(x) = e^{\beta^\top x}`, up to its normalizing constant."""
+        """Oracle ratio w*(x) = exp(β·x), up to its normalizing constant."""
         return np.asarray(np.exp(np.asarray(x) @ self._tilt(beta)), dtype=np.float64)
 
     def asymptotic_ess_fraction(self, beta: ArrayLike) -> float:
-        r"""Limit of :math:`n_{eff}/n = E[w]^2/E[w^2]` under the source distribution.
+        """Limit of n_eff / n = E[w]² / E[w²] under the source distribution.
 
-        For the Gaussian block this equals :math:`\exp(-\beta^\top\Sigma\beta)`.
+        For the Gaussian block this equals exp(−βᵀΣβ).
         """
         b = self._tilt(beta)
         gauss = float(np.exp(-b[:-1] @ self.sigma @ b[:-1]))

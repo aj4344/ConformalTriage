@@ -1,15 +1,15 @@
-r"""Clinician-in-the-loop routing of prediction sets.
+"""Clinician-in-the-loop routing of prediction sets.
 
-Given a set :math:`\mathcal C(x)` and the high-acuity classes :math:`\mathcal H`, rules are
+Given a set C(x) and the high-acuity classes H, rules are
 applied in this order, so that every case has exactly one route:
 
-1. ALERT if :math:`\mathcal C(x) \cap \mathcal H \neq \emptyset`;
-2. AUTO if :math:`|\mathcal C(x)| = 1`;
-3. ESCALATE otherwise (:math:`|\mathcal C(x)| > 1` or :math:`= 0`).
+1. ALERT if C(x) ∩ H ≠ ∅;
+2. AUTO if |C(x)| = 1;
+3. ESCALATE otherwise (|C(x)| > 1 or = 0).
 
 A high-acuity patient is *undetected* when routed to AUTO; ALERT and ESCALATE both reach a
-physician. If the sets satisfy the Mondrian guarantee at level :math:`\alpha_y`, then
-:math:`P(\mathrm{AUTO} \mid Y = y) \le \alpha_y` for every :math:`y \in \mathcal H`, because
+physician. If the sets satisfy the Mondrian guarantee at level α_y, then
+P(AUTO | Y = y) ≤ α_y for every y ∈ H, because
 AUTO sets contain no high-acuity label. See THEORY.md, Section 6.
 """
 
@@ -57,7 +57,7 @@ def route_sets(sets: BoolArray, high_acuity: Sequence[int]) -> NDArray[np.int64]
 def route_softmax(
     probs: FloatArray, tau: float, high_acuity: Sequence[int]
 ) -> NDArray[np.int64]:
-    r"""Baseline without a guarantee: AUTO if :math:`\max_y \hat p_y \ge \tau` and the argmax
+    """Baseline without a guarantee: AUTO if max_y p̂_y ≥ τ and the argmax
     is not high acuity, ALERT if the argmax is high acuity, ESCALATE otherwise."""
     mask = _high_acuity_mask(high_acuity, probs.shape[1])
     alert = mask[probs.argmax(axis=1)]
@@ -70,16 +70,16 @@ def route_softmax(
 def tune_softmax_threshold(
     probs: FloatArray, y: IntArray, high_acuity: Sequence[int], level: float
 ) -> float:
-    r"""Smallest threshold whose empirical miss rate on held-out data is at most ``level``.
+    """Smallest threshold whose empirical miss rate on held-out data is at most ``level``.
 
-    With :math:`n_{\mathcal H}` high-acuity tuning cases, a case is missed at threshold
-    :math:`\tau` when its argmax is not high acuity and its top probability is at least
-    :math:`\tau`. The returned value lies just above the :math:`(m+1)`-th largest such
-    probability, :math:`m = \lfloor \mathrm{level} \cdot n_{\mathcal H} \rfloor`, or is 0 if
-    there are at most :math:`m` of them. It may exceed 1, in which case nothing is automated.
+    With n_H high-acuity tuning cases, a case is missed at threshold
+    τ when its argmax is not high acuity and its top probability is at least
+    τ. The returned value lies just above the (m + 1)-th largest such
+    probability, m = floor(level · n_H), or is 0 if
+    there are at most m of them. It may exceed 1, in which case nothing is automated.
 
     This is a plug-in rule: it equates the empirical and the true miss rate. Its expected miss
-    rate on new data can exceed ``level``, because it omits the :math:`+1` correction of
+    rate on new data can exceed ``level``, because it omits the +1 correction of
     conformal calibration. The data passed here must be disjoint from the evaluation data.
 
     Parameters
@@ -87,7 +87,7 @@ def tune_softmax_threshold(
     probs, y : ndarray
         Class probabilities (N, K) and labels (N,) of the tuning split.
     high_acuity : sequence of int
-        High-acuity classes :math:`\mathcal H`.
+        High-acuity classes H.
     level : float
         Tolerated empirical miss rate in (0, 1).
     """

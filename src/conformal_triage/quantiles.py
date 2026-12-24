@@ -46,12 +46,12 @@ def _exact_alpha(alpha: float) -> Fraction:
 
 
 def allowed_errors(n: int, level: float) -> int:
-    r"""Largest error count :math:`m` with :math:`m / n \le` ``level``, in exact arithmetic."""
+    """Largest error count m with m / n ≤ ``level``, in exact arithmetic."""
     return math.floor(_exact_alpha(level) * n)
 
 
 def conformal_rank(n: int, alpha: float) -> int:
-    r"""Order-statistic rank :math:`k = \lceil (1-\alpha)(n+1) \rceil`.
+    """Order-statistic rank k = ceil((1 − α)(n + 1)).
 
     Parameters
     ----------
@@ -71,7 +71,7 @@ def conformal_rank(n: int, alpha: float) -> int:
 
 
 def min_calibration_size(alpha: float) -> int:
-    r"""Smallest n with a finite conformal quantile, :math:`\lceil 1/\alpha \rceil - 1`.
+    """Smallest n with a finite conformal quantile, ceil(1/α) − 1.
 
     Derivation: ``k <= n`` iff ``(1 - alpha)(n + 1) <= n`` iff ``n >= 1/alpha - 1``.
     """
@@ -79,11 +79,11 @@ def min_calibration_size(alpha: float) -> int:
 
 
 def conformal_quantile(scores: ArrayLike, alpha: float) -> float:
-    r"""Split-conformal threshold :math:`\hat q_\alpha = S_{(k)}`.
+    """Split-conformal threshold q̂ = S(k), the k-th smallest score.
 
-    With :math:`k = \lceil (1-\alpha)(n+1) \rceil`, returns the k-th smallest score, or
-    :math:`+\infty` if ``k > n`` (the prediction set is then the full label space) and
-    :math:`-\infty` if ``k <= 0``. See Vovk et al. (2005).
+    With k = ceil((1 − α)(n + 1)), returns the k-th smallest score, or
+    +inf if ``k > n`` (the prediction set is then the full label space) and
+    -inf if ``k <= 0``. See Vovk et al. (2005).
 
     Parameters
     ----------
@@ -117,15 +117,17 @@ def weighted_conformal_quantile(
     test_weights: ArrayLike,
     alpha: float,
 ) -> FloatArray:
-    r"""Exact weighted conformal quantile, one threshold per test point.
+    """Exact weighted conformal quantile, one threshold per test point.
 
-    For a test point with weight :math:`w(x)`, returns the :math:`(1-\alpha)`-quantile of
+    For a test point with weight w(x), returns the (1 − α)-quantile of
 
-    .. math:: \sum_{i=1}^n p_i^w(x)\,\delta_{S_i} + p_{n+1}^w(x)\,\delta_{+\infty},
-       \quad p_i^w(x) = \frac{w(X_i)}{\sum_j w(X_j) + w(x)},
+    ::
 
-    that is, the smallest :math:`S_{(m)}` whose cumulative weight reaches
-    :math:`(1-\alpha)(\sum_j w(X_j) + w(x))`, or :math:`+\infty` if none does. See
+        Σᵢ pᵢ(x) · [point mass at Sᵢ]  +  p_new(x) · [point mass at +inf]
+        pᵢ(x) = w(Xᵢ) / (Σⱼ w(Xⱼ) + w(x))
+
+    that is, the smallest score S(m) whose cumulative weight reaches
+    (1 − α)(Σⱼ w(Xⱼ) + w(x)), or +inf if none does. See
     Tibshirani et al. (2019), Lemma 3 and Corollary 1. The result is invariant to a common
     rescaling of all weights, so unnormalized density ratios may be passed.
 
@@ -169,12 +171,13 @@ def weighted_conformal_quantile(
 
 
 def beta_coverage_params(n: int, alpha: float) -> BetaCoverageLaw:
-    r"""Law of coverage conditional on the calibration set (Vovk, 2012).
+    """Law of coverage conditional on the calibration set (Vovk, 2012).
 
     For i.i.d. data with continuous scores,
 
-    .. math:: C(\mathcal D_{cal}) \sim \mathrm{Beta}(k,\, n+1-k),
-       \quad k = \lceil (1-\alpha)(n+1) \rceil .
+    ::
+
+        coverage given D_cal  ~  Beta(k, n + 1 − k),   k = ceil((1 − α)(n + 1))
 
     When ``k > n`` the threshold is infinite and coverage is the constant 1, which is not a
     Beta law; that case raises ``ValueError``.

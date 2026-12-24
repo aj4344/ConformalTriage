@@ -49,7 +49,7 @@ def _make_estimator(name: ModelName, seed: int) -> Any:
 
 
 class TemperatureScaler:
-    r"""Temperature scaling :math:`\hat p^{(T)} = \mathrm{softmax}(\log \hat p / T)`.
+    """Temperature scaling p̂_T = softmax(log p̂ / T).
 
     ``T`` minimizes the negative log-likelihood on the tuning split (Guo et al., 2017).
     """

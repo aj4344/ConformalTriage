@@ -79,7 +79,7 @@ def _uniforms(u: ArrayLike | None, n: int) -> FloatArray:
 
 
 def label_ranks(probs: FloatArray, rng: np.random.Generator | None = None) -> IntArray:
-    r"""1-indexed rank :math:`r_x(y)` of each label in descending probability order.
+    """1-indexed rank r_x(y) of each label in descending probability order.
 
     Ties are broken by class index (higher acuity first) when ``rng`` is None, and by an
     independent random permutation drawn from ``rng`` otherwise. Both are reproducible.
@@ -95,7 +95,7 @@ def label_ranks(probs: FloatArray, rng: np.random.Generator | None = None) -> In
 
 
 def lac_scores(probs: ArrayLike) -> FloatArray:
-    r"""LAC score :math:`s(x, y) = 1 - \hat p_y(x)` (Sadinle et al., 2019)."""
+    """LAC score s(x, y) = 1 − p̂_y(x) (Sadinle et al., 2019)."""
     return 1.0 - validate_simplex(probs)
 
 
@@ -104,9 +104,11 @@ def aps_scores(
     u: ArrayLike | None = None,
     rng: np.random.Generator | None = None,
 ) -> FloatArray:
-    r"""APS score (Romano et al., 2020).
+    """APS score (Romano et al., 2020).
 
-    .. math:: s(x, y; U) = \sum_{j=1}^{r_x(y)-1} \hat p_{\pi_x(j)}(x) + U\,\hat p_y(x).
+    ::
+
+        s(x, y; U) = Σ_{j < r_x(y)} p̂_(j)(x) + U · p̂_y(x)
 
     Parameters
     ----------
@@ -129,10 +131,12 @@ def raps_scores(
     u: ArrayLike | None = None,
     rng: np.random.Generator | None = None,
 ) -> FloatArray:
-    r"""RAPS score (Angelopoulos et al., 2021).
+    """RAPS score (Angelopoulos et al., 2021).
 
-    .. math:: s(x, y; U) = \sum_{j=1}^{r_x(y)-1} \hat p_{\pi_x(j)}(x) + U\,\hat p_y(x)
-       + \lambda \max(r_x(y) - k_{reg},\, 0).
+    ::
+
+        s(x, y; U) = Σ_{j < r_x(y)} p̂_(j)(x) + U · p̂_y(x)
+                     + λ · max(r_x(y) − k_reg, 0)
 
     Parameters
     ----------
@@ -221,9 +225,9 @@ def select_raps_hyperparameters(
     n_repeats: int = 10,
     randomized: bool = True,
 ) -> RAPSSelection:
-    r"""Choose :math:`(\lambda, k_{reg})` on the tuning split ``D_val``.
+    """Choose (λ, k_reg) on the tuning split ``D_val``.
 
-    Minimizes mean set size subject to empirical coverage at least :math:`1-\alpha`.
+    Minimizes mean set size subject to empirical coverage at least 1 − α.
     Coverage measured on the points that set the threshold would satisfy the constraint
     automatically, so ``D_val`` is halved ``n_repeats`` times: one half sets the threshold
     and the other measures coverage and size. All candidates share the same halves and the
@@ -261,18 +265,18 @@ def select_raps_hyperparameters(
 
 
 def default_severity_weights(n_classes: int) -> FloatArray:
-    r"""Linear severity weights :math:`w_{sev}(y) = (K - y)/K`, normalized to maximum 1."""
+    """Linear severity weights w(y) = (K − y) / K, normalized to maximum 1."""
     return (n_classes - np.arange(n_classes, dtype=np.float64)) / n_classes
 
 
 @dataclass(frozen=True)
 class UnderTriageLoss:
-    r"""Asymmetric clinical under-triage loss.
+    """Asymmetric clinical under-triage loss.
 
-    .. math::
-       L(\mathcal C, y) = w(y)\,\mathbb I[\min \mathcal C > y]
-         + \eta\,\mathbb I[y \notin \mathcal C,\ \min \mathcal C \le y],
-       \qquad L(\emptyset, y) = w(y).
+    ::
+
+        L(C, y) = w(y) · 1[min C > y]  +  η · 1[y ∉ C and min C ≤ y]
+        L(∅, y) = w(y)
 
     Conformal risk control needs the loss to be non-increasing as the set grows. Adding a
     label more urgent than ``y`` can turn an under-triage error of cost ``w(y)`` into an

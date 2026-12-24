@@ -6,7 +6,13 @@ Derivations are in [THEORY.md](THEORY.md); the technical report is [report/repor
 
 ## Methods and guarantees
 
-Labels are ordered with class 0 the most urgent. For calibration size n, k = ⌈(1 − α)(n + 1)⌉.
+Labels are ordered with class 0 the most urgent. In the table:
+
+- x is a patient's measurements, y an acuity label, and C(x) the set of labels predicted for that patient.
+- α is the error rate you accept, and α_y or α_risk the same for one class or for the loss.
+- n is the number of calibration patients, n_y the number in class y, and k = ⌈(1 − α)(n + 1)⌉.
+
+[THEORY.md](THEORY.md) explains each method in plain words with small examples.
 
 | Method | Guarantee | Assumption | Code |
 |---|---|---|---|
@@ -116,10 +122,10 @@ Coverage at target 0.90, mean ± standard deviation over 200 trials. The numbere
 | Weighted CP, oracle ratio | 0.900 ± 0.012 | 0.900 ± 0.016 | 0.899 ± 0.026 | 0.928 ± 0.060 | 0.897 ± 0.030 | undefined |
 | Weighted CP, estimated ratio | 0.900 ± 0.012 | 0.900 ± 0.016 | 0.899 ± 0.026 | 0.929 ± 0.054 | 0.906 ± 0.029 | 0.996 ± 0.006 |
 | Weighted CP, estimated ratio, capped at 10 | 0.900 ± 0.012 | 0.900 ± 0.016 | 0.893 ± 0.021 | 0.882 ± 0.033 | 0.907 ± 0.029 | 0.995 ± 0.008 |
-| Oracle n_eff / n | 1.000 | 0.613 | 0.170 | 0.017 | 0.457 | undefined |
+| Oracle, effective share of sample | 1.000 | 0.613 | 0.170 | 0.017 | 0.457 | undefined |
 | Oracle, share of infinite thresholds | 0.000 | 0.000 | 0.004 | 0.413 | 0.000 | undefined |
 
-At ‖β‖ = 2.4, 41.3% of the oracle thresholds are infinite. This is the finite-sample abstention rule of weighted conformal prediction at work: when the test point's own normalized weight p_{n+1}(x) exceeds α, no finite threshold is valid, so the method returns every label and leaves the decision to a physician. It becomes frequent as n_eff / n falls to 0.017. Capping estimated weights at 10 removes the abstentions and lets coverage drop to 0.882.
+At ‖β‖ = 2.4, 41.3% of the oracle thresholds are infinite. This is the finite-sample abstention rule of weighted conformal prediction at work: when the new patient's own share of the total weight exceeds α, no finite threshold is valid, so the method returns every label and leaves the decision to a physician. It becomes frequent as the effective share of the calibration sample (Kish n_eff / n) falls to 0.017. Capping estimated weights at 10 removes the abstentions and lets coverage drop to 0.882.
 
 ### Experiment 5: escalation policy
 
@@ -127,9 +133,9 @@ Auto = share of all cases handled without a physician; miss rate = share of high
 
 | Policy | Auto | Miss rate | Miss UCB |
 |---|---:|---:|---:|
-| UCI CTG: Softmax threshold, tuned on D_cal, level = 0.02 | 0.737 ± 0.079 | 0.030 ± 0.036 | 0.129 |
-| UCI CTG: Softmax threshold, tuned on D_cal, level = 0.05 | 0.805 ± 0.060 | 0.052 ± 0.045 | 0.160 |
-| UCI CTG: Softmax threshold, tuned on D_cal, level = 0.10 | 0.866 ± 0.043 | 0.099 ± 0.063 | 0.221 |
+| UCI CTG: Softmax threshold, tuned on calibration data, level = 0.02 | 0.737 ± 0.079 | 0.030 ± 0.036 | 0.129 |
+| UCI CTG: Softmax threshold, tuned on calibration data, level = 0.05 | 0.805 ± 0.060 | 0.052 ± 0.045 | 0.160 |
+| UCI CTG: Softmax threshold, tuned on calibration data, level = 0.10 | 0.866 ± 0.043 | 0.099 ± 0.063 | 0.221 |
 | UCI CTG: Softmax Threshold (hindsight oracle, non-deployable), τ = 0.95 | 0.700 ± 0.050 | 0.017 ± 0.024 | 0.111 |
 | UCI CTG: Softmax Threshold (hindsight oracle, non-deployable), τ = 0.80 | 0.837 ± 0.020 | 0.071 ± 0.051 | 0.186 |
 | UCI CTG: Marginal APS, α = 0.02 | 0.654 ± 0.042 | 0.012 ± 0.020 | 0.103 |
@@ -141,9 +147,9 @@ Auto = share of all cases handled without a physician; miss rate = share of high
 | UCI CTG: Conformal risk control, α = 0.02 | 0.842 ± 0.030 | 0.079 ± 0.050 | 0.197 |
 | UCI CTG: Conformal risk control, α = 0.05 | 0.895 ± 0.021 | 0.134 ± 0.073 | 0.264 |
 | UCI CTG: Conformal risk control, α = 0.10 | 0.804 ± 0.026 | 0.049 ± 0.042 | 0.156 |
-| Clinical DGP: Softmax threshold, tuned on D_cal, level = 0.02 | 0.314 ± 0.063 | 0.021 ± 0.011 | 0.034 |
-| Clinical DGP: Softmax threshold, tuned on D_cal, level = 0.05 | 0.406 ± 0.053 | 0.050 ± 0.017 | 0.069 |
-| Clinical DGP: Softmax threshold, tuned on D_cal, level = 0.10 | 0.499 ± 0.039 | 0.101 ± 0.024 | 0.126 |
+| Clinical DGP: Softmax threshold, tuned on calibration data, level = 0.02 | 0.314 ± 0.063 | 0.021 ± 0.011 | 0.034 |
+| Clinical DGP: Softmax threshold, tuned on calibration data, level = 0.05 | 0.406 ± 0.053 | 0.050 ± 0.017 | 0.069 |
+| Clinical DGP: Softmax threshold, tuned on calibration data, level = 0.10 | 0.499 ± 0.039 | 0.101 ± 0.024 | 0.126 |
 | Clinical DGP: Softmax Threshold (hindsight oracle, non-deployable), τ = 0.95 | 0.070 ± 0.010 | 0.000 ± 0.000 | 0.006 |
 | Clinical DGP: Softmax Threshold (hindsight oracle, non-deployable), τ = 0.80 | 0.213 ± 0.043 | 0.007 ± 0.009 | 0.017 |
 | Clinical DGP: Marginal APS, α = 0.02 | 0.072 ± 0.010 | 0.000 ± 0.000 | 0.006 |
@@ -156,7 +162,7 @@ Auto = share of all cases handled without a physician; miss rate = share of high
 | Clinical DGP: Conformal risk control, α = 0.05 | 0.494 ± 0.036 | 0.178 ± 0.031 | 0.209 |
 | Clinical DGP: Conformal risk control, α = 0.10 | 0.808 ± 0.025 | 0.434 ± 0.036 | 0.472 |
 
-**Two softmax baselines.** The primary one picks the smallest threshold whose miss rate on D_cal is at most the stated level and is then evaluated once on D_test, so it uses the same labels as the conformal methods and never sees the test split. Its Clopper-Pearson bound is valid because the threshold is fixed before testing. The rule itself carries no finite-sample guarantee: it equates the empirical and the true miss rate and omits the +1 correction. On CTG its test miss rate at level 0.02 is 0.030 ± 0.003 (standard error). The hindsight curve sweeps fixed thresholds on D_test. Choosing a point on it uses the test labels, so neither the point nor a bound computed there is valid for new patients; it is shown for reference only.
+**Two softmax baselines.** The primary one picks the smallest threshold whose miss rate on the calibration split is at most the stated level and is then evaluated once on the test split, so it uses the same labels as the conformal methods and never sees the test split. Its Clopper-Pearson bound is valid because the threshold is fixed before testing. The rule itself carries no finite-sample guarantee: it equates the empirical and the true miss rate and omits the +1 correction. On CTG its test miss rate at level 0.02 is 0.030 ± 0.003 (standard error). The hindsight curve sweeps fixed thresholds on the test split. Choosing a point on it uses the test labels, so neither the point nor a bound computed there is valid for new patients; it is shown for reference only.
 
 **Conformal routing does not give a better frontier on CTG.** At a miss rate of 0.052 the tuned softmax threshold automates 80.5% of cases; Mondrian APS automates 71.5% at 0.052. On the DGP Mondrian APS is ahead at higher automation: 59.1% at 0.113 against 56.6% at 0.150. What Mondrian calibration adds is a bound on the miss rate that holds in finite samples.
 
