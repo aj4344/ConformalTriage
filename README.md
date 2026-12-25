@@ -27,10 +27,10 @@ Target coverage is 90% (α = 0.10). "Most urgent class" is coverage of high-acui
 | KTAS, both hospitals | Mondrian LAC | 0.904 ± 0.022 | 0.901 ± 0.052 | 1.86 |
 | KTAS, hospital 1 to 2 | Mondrian LAC, home hospital | 0.904 ± 0.032 | 0.918 ± 0.082 | 2.14 |
 | KTAS, hospital 1 to 2 | Mondrian LAC, new hospital | 0.873 ± 0.043 | 0.807 ± 0.128 | 2.16 |
-| KTAS, hospital 1 to 2 | recalibrated on 50 local patients | 0.928 ± 0.037 | 0.937 ± 0.065 | 2.45 |
+| KTAS, hospital 1 to 2 | Mondrian LAC, recalibrated on 50 local patients | 0.928 ± 0.037 | 0.937 ± 0.065 | 2.45 |
 | KTAS, hospital 2 to 1 | Mondrian LAC, home hospital | 0.900 ± 0.034 | 0.902 ± 0.061 | 1.90 |
 | KTAS, hospital 2 to 1 | Mondrian LAC, new hospital | 0.849 ± 0.029 | 0.692 ± 0.067 | 1.79 |
-| KTAS, hospital 2 to 1 | recalibrated on 200 local patients | 0.906 ± 0.022 | 0.922 ± 0.059 | 2.42 |
+| KTAS, hospital 2 to 1 | Mondrian LAC, recalibrated on 200 local patients | 0.906 ± 0.022 | 0.922 ± 0.059 | 2.42 |
 | CTG, split by row | Point prediction | 0.933 ± 0.012 | 0.819 ± 0.074 | 1.00 |
 | CTG, split by row | Marginal LAC | 0.898 ± 0.018 | 0.744 ± 0.084 | 0.94 |
 | CTG, split by row | Mondrian LAC | 0.902 ± 0.017 | 0.917 ± 0.060 | 1.02 |
@@ -41,7 +41,7 @@ Mean ± standard deviation over 200 random splits. The splits reuse the same pat
 
 ![Coverage by acuity class on emergency patients](figures/ktas_fig1_coverage.png)
 
-*Coverage by acuity class on KTAS. Marginal methods meet the overall target by over-covering the common classes and under-covering the high-acuity class. Mondrian calibration brings each class to the target.*
+*Coverage by acuity class on KTAS. Marginal methods meet the overall target by over-covering the common classes and under-covering the high-acuity class. Mondrian calibration brings each class to the target. Right: with all five KTAS levels, level 1 has too few patients for a stable threshold.*
 
 ![Coverage after moving to another hospital](figures/ktas_fig2_transfer.png)
 
@@ -69,7 +69,7 @@ pytest
 python experiments/run_all.py
 ```
 
-The full run takes about five minutes on four cores. The KTAS records are included; CTG is downloaded from OpenML on first use. All randomness derives from master seed 42. The run rewrites `results/`, `figures/` and the table above; `make report` then compiles the PDF. `python experiments/audit.py` checks that the numbers in this file and in the report match `results/`, and with `--rerun` it repeats every experiment and requires byte-identical output.
+The full run takes five to seven minutes on four cores. The KTAS records are included; CTG is downloaded from OpenML on first use. All randomness derives from master seed 42. The run rewrites `results/`, `figures/` and the table above; `make report` then compiles the PDF. `python experiments/audit.py` checks that the numbers in this file and in the report match `results/`, and with `--rerun` it repeats every experiment and requires byte-identical output.
 
 ## Repository Layout
 
@@ -92,7 +92,7 @@ The KTAS data are from Moon et al. (2019), PLOS ONE 14(9): e0216972, under CC BY
 ## Limitations
 
 - **Not validated for clinical use.** The methods are known, and conformal prediction has been applied to triage before. This is a careful application and test, not a new method or a clinical tool.
-- **One small retrospective study.** The data come from two hospitals in one country. The labels are expert judgements made from the nurse's records, not patient outcomes, which may also favour the nurse in the comparison.
+- **One small retrospective study.** The data come from two hospitals in one country. The labels are expert judgements, not patient outcomes. They were made from the nurse's records, which may favour the nurse in the comparison.
 - **Not a blind pre-registration.** An exploratory run on the KTAS data came before the protocol, which states this.
 - **The cause of the transfer failure is not identified.** The patient mix and the relation between symptoms and acuity may both change. Weighting can only correct the first.
 - **Simple rules are competitive.** On KTAS, a softmax threshold tuned on calibration data handles 32.1% of cases automatically, against 21.0% for Mondrian APS, but misses more high-acuity patients (10.5% against 4.6%). On CTG, at a miss rate of 5.2%, it handles 80.5% against 71.5%. It carries no finite-sample guarantee.

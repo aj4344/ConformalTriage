@@ -161,7 +161,8 @@ def readme_table(s: dict[str, Any]) -> str:
         n = str(move["smallest_restoring_size"])
         rows += [[name, "Mondrian LAC, home hospital", *cells(move["home"]["mondrian"])],
                  [name, "Mondrian LAC, new hospital", *cells(move["transfer"]["mondrian"])],
-                 [name, f"recalibrated on {n} local patients", *cells(move["recalibration"][n])]]
+                 [name, f"Mondrian LAC, recalibrated on {n} local patients",
+                  *cells(move["recalibration"][n])]]
     for m, label in (("argmax", "Point prediction"), ("lac", "Marginal LAC"),
                      ("mondrian", "Mondrian LAC")):
         rows.append(["CTG, split by row", label, *cells(ctg["methods"][m])])
