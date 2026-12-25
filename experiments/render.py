@@ -1,8 +1,9 @@
-"""Turn ``results/*.json`` into ``summary.json``, README sections and ``report/results.tex``.
+"""Turn ``results/*.json`` into ``summary.json``, Markdown sections and ``report/results.tex``.
 
-Measured numbers are never typed by hand. README sections between ``<!-- name:begin -->`` and
-``<!-- name:end -->`` are written here from the summary. The report reads values by key with
-``\\res{key}``; an unknown key stops the LaTeX run. ``audit.py`` checks both documents.
+Measured numbers are never typed by hand. The sections of README.md and SUMMARY.md between
+``<!-- name:begin -->`` and ``<!-- name:end -->`` are written here from the summary. The report
+reads values by key with ``\\res{key}``; an unknown key stops the LaTeX run. ``audit.py`` checks
+all three documents.
 """
 
 from __future__ import annotations
@@ -10,7 +11,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from common import RESULTS, ROOT
+from common import RESULTS, ROOT, shown_title
+from render_patients import (
+    KTAS_FILES,
+    build_patients,
+    patient_limitations,
+    patients_section,
+    summary_text,
+    tex_tables,
+)
 
 METHODS_EXP2 = {
     "argmax": "Softmax argmax", "lac": "Marginal LAC", "aps": "Marginal APS",
@@ -33,7 +42,8 @@ Stat = dict[str, float]
 
 
 def _load() -> dict[str, Any]:
-    return {name: json.loads((RESULTS / f"{name}.json").read_text()) for name in EXPERIMENTS}
+    return {name: json.loads((RESULTS / f"{name}.json").read_text())
+            for name in (*EXPERIMENTS, *KTAS_FILES)}
 
 
 def _without_pvalues(node: dict[str, Any]) -> dict[str, Any]:
@@ -108,6 +118,7 @@ def build_summary(raw: dict[str, Any]) -> dict[str, Any]:
                     cfg5["taus"] if m == "softmax_hindsight" else cfg5["alphas"])
             } for m in METHODS_EXP5
         }}
+    out["patients"] = build_patients(raw)
     return out
 
 
@@ -178,34 +189,29 @@ def _coverage_law_section(s: dict[str, Any]) -> list[str]:
     ]
 
 
-def _class_conditional_section(s: dict[str, Any]) -> list[str]:
-    cfg = s["settings"]["exp2"]
-    levels = {k: " / ".join(f"{a:.2f}" for a in r["alpha_clinical"])
-              for k, r in s["class_conditional"].items()}
+def _class_conditional_section(s: dict[str, Any], key: str) -> list[str]:
+    cfg, res = s["settings"]["exp2"], s["class_conditional"][key]
+    names, freq = res["class_names"], res["class_frequencies"]
+    levels = " / ".join(f"{a:.2f}" for a in res["alpha_clinical"])
+    rows = []
+    for m, label in METHODS_EXP2.items():
+        r = res["methods"][m]
+        rows.append([label, _ms(r["coverage"]), *[_ms(c) for c in r["class_coverage"][:2]],
+                     _ms(r["mean_size"], 2), _ms(r["empty_rate"]), _ms(r["sscv"], 2)])
+    head = ["Method", "Overall coverage",
+            *[f"{n} ({f:.1%})" for n, f in zip(names[:2], freq[:2], strict=True)],
+            "Set size", "Empty rate", "SSCV"]
     parts = [
         "### Experiment 2: class-conditional coverage", "",
         f"Mean ± standard deviation over {cfg['trials']} independent splits at "
-        f"α = {cfg['alpha']:.2f}. The clinical variant uses stricter levels for urgent classes: "
-        + " and ".join(f"{v} on {s['class_conditional'][k]['title']}"
-                       for k, v in levels.items()) + ".", "",
-    ]
-    for res in s["class_conditional"].values():
-        names, freq = res["class_names"], res["class_frequencies"]
-        rows = []
-        for m, label in METHODS_EXP2.items():
-            r = res["methods"][m]
-            rows.append([label, _ms(r["coverage"]),
-                         *[_ms(c) for c in r["class_coverage"][:2]],
-                         _ms(r["mean_size"], 2), _ms(r["empty_rate"]), _ms(r["sscv"], 2)])
-        head = [res["title"], "Overall coverage",
-                *[f"{n} ({f:.1%})" for n, f in zip(names[:2], freq[:2], strict=True)],
-                "Set size", "Empty rate", "SSCV"]
-        parts += [_md_table(head, rows), ""]
-    parts += [
-        f"SSCV is the largest deviation from {1 - cfg['alpha']:.2f} over strata of equal set "
-        f"size with at least {cfg['sscv_min_count']} test points. A stratum of empty sets has "
-        "coverage zero by definition, which accounts for the large values of methods with a "
-        "non-zero empty rate.", ""]
+        f"α = {cfg['alpha']:.2f}. The clinical variant uses levels {levels}.", "",
+        _md_table(head, rows), ""]
+    if key == "ctg":
+        parts += [
+            f"SSCV is the largest deviation from {1 - cfg['alpha']:.2f} over strata of equal set "
+            f"size with at least {cfg['sscv_min_count']} test points. A stratum of empty sets has "
+            "coverage zero by definition, which accounts for the large values of methods with a "
+            "non-zero empty rate.", ""]
     return parts
 
 
@@ -241,65 +247,75 @@ def _exchangeability_section(s: dict[str, Any]) -> list[str]:
     ]
 
 
-def _risk_control_section(s: dict[str, Any]) -> list[str]:
-    cfg, rc = s["settings"]["exp3"], s["risk_control"]
+def _risk_control_section(s: dict[str, Any], key: str) -> list[str]:
+    cfg, rc = s["settings"]["exp3"], s["risk_control"][key]
     targets = ("0.02", "0.05", "0.1")
     rows = []
-    for res in rc.values():
-        for m, label in METHODS_EXP3.items():
-            t = res["methods"][m]["by_target"]
-            rows.append([f"{res['title']}: {label}", *[_mse(t[a]["risk"]) for a in targets],
-                         f"{t['0.05']['size']['mean']:.2f}"])
-            if m == "crc":
-                rows.append([f"{res['title']}: {label}, {cfg['reshuffles_per_trial']} redraws",
-                             *[_mse(t[a]["risk_reshuffled"], 5) for a in targets], ""])
-    ctg, dgp = rc["ctg"]["methods"]["crc"], rc["dgp"]["methods"]["crc"]
-    esc = s["escalation"]["dgp"]["methods"]
-    return [
+    for m, label in METHODS_EXP3.items():
+        t = rc["methods"][m]["by_target"]
+        rows.append([label, *[_mse(t[a]["risk"]) for a in targets],
+                     f"{t['0.05']['size']['mean']:.2f}"])
+        if m == "crc":
+            rows.append([f"{label}, {cfg['reshuffles_per_trial']} redraws",
+                         *[_mse(t[a]["risk_reshuffled"], 5) for a in targets], ""])
+    crc = rc["methods"]["crc"]
+    parts = [
         "### Experiment 3: conformal risk control", "",
         f"Test under-triage risk, mean ± standard error over {cfg['trials']} splits, at three "
-        f"of the {rc['ctg']['n_levels']} target levels.", "",
+        f"of the {rc['n_levels']} target levels.", "",
         _md_table(["Method", "Risk at 0.02", "Risk at 0.05", "Risk at 0.10",
-                   "Set size at 0.05"], rows), "",
-        f"The theorem bounds an expectation. On CTG the mean over {cfg['trials']} splits lies "
-        f"above the target at {ctg['n_above_target']} of {rc['ctg']['n_levels']} levels, by at "
-        f"most {ctg['max_z_above_target']:.2f} standard errors, which is "
-        "consistent with Monte Carlo variation around a nearly tight bound. "
-        "Redrawing the calibration/test cut "
-        f"{cfg['reshuffles_per_trial']} times per split reduces that variation; the mean is then "
-        f"above the target at {ctg['n_above_target_reshuffled']} levels on CTG and "
-        f"{dgp['n_above_target_reshuffled']} on the DGP.", "",
+                   "Set size at 0.05"], rows), ""]
+    if key == "ctg":
+        return [*parts,
+            f"The theorem bounds an expectation. The mean over {cfg['trials']} splits lies "
+            f"above the target at {crc['n_above_target']} of {rc['n_levels']} levels, by at "
+            f"most {crc['max_z_above_target']:.2f} standard errors, which is "
+            "consistent with Monte Carlo variation around a nearly tight bound. "
+            "Redrawing the calibration/test cut "
+            f"{cfg['reshuffles_per_trial']} times per split reduces that variation; the mean is "
+            f"then above the target at {crc['n_above_target_reshuffled']} levels.", ""]
+    esc = s["escalation"]["dgp"]["methods"]
+    return [*parts,
+        f"After the redraws the mean is above the target at {crc['n_above_target_reshuffled']} "
+        "levels.", "",
         "**Risk control bounds a population average, not the risk of a subgroup.** At target "
-        f"0.10 on the DGP it meets the target and still auto-handles "
+        f"0.10 it meets the target and still auto-handles "
         f"{_pct(esc['crc']['0.1']['miss_rate']['mean'])} of high-acuity patients (experiment 5), "
         "because they are few and barely move the average. Mondrian APS at the same nominal "
         f"level auto-handles {_pct(esc['mondrian_aps']['0.1']['miss_rate']['mean'])}. Protecting "
         "a rare class needs class-conditional calibration, or a loss whose severity weights grow "
-        "with inverse class prevalence.", "",
-    ]
+        "with inverse class prevalence.", ""]
 
 
-def _shift_section(s: dict[str, Any]) -> list[str]:
+def _shift_section(s: dict[str, Any], key: str) -> list[str]:
     cfg = s["settings"]["exp4"]
-    dgp, ctg = s["shift"]["dgp"], s["shift"]["ctg"]
-    shown = ("0", "0.6", "1.2", "2.4")
-    rows = []
-    for m, label in METHODS_EXP4.items():
-        cells = [_ms(dgp[b][m]["coverage"]) for b in shown]
-        cells += [_ms(ctg[d][m]["coverage"]) if m in ctg[d] else "undefined"
-                  for d in ("overlap", "disjoint")]
-        rows.append([label, *cells])
-    for name, key in (("Oracle, effective share of sample", "ess_fraction"),
-                      ("Oracle, share of infinite thresholds", "infinite_rate")):
-        rows.append([name, *[f"{dgp[b]['oracle'][key]['mean']:.3f}" for b in shown],
-                     f"{ctg['overlap']['oracle'][key]['mean']:.3f}", "undefined"])
-    worst = dgp["2.4"]
-    return [
+    data = s["shift"][key]
+    shown = {"0": "0", "0.6": "0.6", "1.2": "1.2", "2.4": "2.4"} if key == "dgp" else {
+        "overlap": "Overlapping cohorts", "disjoint": "Disjoint cohorts"}
+    rows = [[label, *[_ms(data[d][m]["coverage"]) if m in data[d] else "undefined"
+                      for d in shown]] for m, label in METHODS_EXP4.items()]
+    for name, metric in (("Oracle, effective share of sample", "ess_fraction"),
+                         ("Oracle, share of infinite thresholds", "infinite_rate")):
+        rows.append([name, *[f"{data[d]['oracle'][metric]['mean']:.3f}" if "oracle" in data[d]
+                             else "undefined" for d in shown]])
+    head = [
         "### Experiment 4: covariate shift", "",
         f"Coverage at target {1 - cfg['alpha']:.2f}, mean ± standard deviation over "
-        f"{cfg['trials']} trials. The numbered columns are shift magnitudes ‖β‖ on the DGP; the "
-        "last two columns are the CTG baseline-heart-rate cohorts.", "",
-        _md_table(["Method", *shown, "CTG overlapping", "CTG disjoint"], rows), "",
+        f"{cfg['trials']} trials. "]
+    if key == "ctg":
+        head[-1] += ("The shift is in baseline heart rate. In the overlapping design the target "
+                     "has more high-baseline records; in the disjoint design it has only those, "
+                     "and calibration has none.")
+        return [*head, "", _md_table(["Method", *shown.values()], rows), ""]
+    head[-1] += "The columns are shift magnitudes ‖β‖."
+    worst = data["2.4"]
+    return [
+        *head, "", _md_table(["Method", *shown.values()], rows), "",
+        "![Covariate shift](figures/fig4_covariate_shift_recovery.png)", "",
+        "*(a) Coverage under exponential tilting. (b) Effective sample size of the calibration "
+        "weights against its large-sample limit; at strong shift a sample of "
+        f"{cfg['n_cal']:,} rarely contains the points that dominate the limit, so the empirical "
+        "value is optimistic. (c) Shift between baseline-heart-rate cohorts of CTG.*", "",
         f"At ‖β‖ = 2.4, {_pct(worst['oracle']['infinite_rate']['mean'])} of the oracle "
         "thresholds are infinite. This is the finite-sample abstention rule of weighted "
         "conformal prediction at work: when the new patient's own share of the total weight "
@@ -312,34 +328,40 @@ def _shift_section(s: dict[str, Any]) -> list[str]:
     ]
 
 
-def _escalation_section(s: dict[str, Any]) -> list[str]:
+def _escalation_section(s: dict[str, Any], key: str) -> list[str]:
     cfg = s["settings"]["exp5"]
+    methods = s["escalation"][key]["methods"]
     rows = []
-    for res in s["escalation"].values():
-        for m, label in METHODS_EXP5.items():
-            hindsight = m == "softmax_hindsight"
-            for lvl in ("0.95", "0.8") if hindsight else ("0.02", "0.05", "0.1"):
-                r = res["methods"][m][lvl]
-                name = f"{'τ' if hindsight else 'level' if m == 'softmax_tuned' else 'α'}"
-                rows.append([f"{res['title']}: {label}, {name} = {float(lvl):.2f}",
-                             _ms(r["auto_rate"]), _ms(r["miss_rate"]),
-                             f"{r['miss_ucb']['mean']:.3f}"])
-    ctg, dgp = (s["escalation"][k]["methods"] for k in ("ctg", "dgp"))
-    tuned, mon = ctg["softmax_tuned"], ctg["mondrian_aps"]
+    for m, label in METHODS_EXP5.items():
+        hindsight = m == "softmax_hindsight"
+        for lvl in ("0.95", "0.8") if hindsight else ("0.02", "0.05", "0.1"):
+            r = methods[m][lvl]
+            name = f"{'τ' if hindsight else 'level' if m == 'softmax_tuned' else 'α'}"
+            rows.append([f"{label}, {name} = {float(lvl):.2f}", _ms(r["auto_rate"]),
+                         _ms(r["miss_rate"]), f"{r['miss_ucb']['mean']:.3f}"])
+    table = _md_table(["Policy", "Auto", "Miss rate", "Miss UCB"], rows)
+    tuned, mon = methods["softmax_tuned"], methods["mondrian_aps"]
+    if key == "dgp":
+        return [
+            "### Experiment 5: escalation policy", "", table, "",
+            "Mondrian APS is ahead of the tuned softmax threshold at higher automation: "
+            f"{_pct(mon['0.2']['auto_rate']['mean'])} at {mon['0.2']['miss_rate']['mean']:.3f} "
+            f"against {_pct(tuned['0.15']['auto_rate']['mean'])} at "
+            f"{tuned['0.15']['miss_rate']['mean']:.3f}.", ""]
     return [
         "### Experiment 5: escalation policy", "",
         "Auto = share of all cases handled without a physician; miss rate = share of high-acuity "
         "patients who are auto-handled; mean ± standard deviation over "
         f"{cfg['trials']} splits. UCB = one-sided "
         f"{_pct(1 - cfg['delta'], 0)} Clopper-Pearson bound per test split, averaged.", "",
-        _md_table(["Policy", "Auto", "Miss rate", "Miss UCB"], rows), "",
+        table, "",
         "**Two softmax baselines.** The primary one picks the smallest threshold whose miss rate "
         "on the calibration split is at most the stated level and is then evaluated once on the "
         "test split, so it uses "
         "the same labels as the conformal methods and never sees the test split. Its "
         "Clopper-Pearson bound is valid because the threshold is fixed before testing. The rule "
         "itself carries no finite-sample guarantee: it equates the empirical and the true miss "
-        "rate and omits the +1 correction. On CTG its test miss rate at level 0.02 is "
+        "rate and omits the +1 correction. Its test miss rate at level 0.02 is "
         f"{tuned['0.02']['miss_rate']['mean']:.3f} ± {tuned['0.02']['miss_rate']['se']:.3f} "
         "(standard error). The hindsight curve sweeps fixed thresholds on the test split. "
         "Choosing a point on it uses the test labels, so neither the point nor a bound "
@@ -348,13 +370,8 @@ def _escalation_section(s: dict[str, Any]) -> list[str]:
         "**Conformal routing does not give a better frontier on CTG.** At a miss rate of "
         f"{tuned['0.05']['miss_rate']['mean']:.3f} the tuned softmax threshold automates "
         f"{_pct(tuned['0.05']['auto_rate']['mean'])} of cases; Mondrian APS automates "
-        f"{_pct(mon['0.1']['auto_rate']['mean'])} at {mon['0.1']['miss_rate']['mean']:.3f}. On "
-        "the DGP Mondrian APS is ahead at higher automation: "
-        f"{_pct(dgp['mondrian_aps']['0.2']['auto_rate']['mean'])} at "
-        f"{dgp['mondrian_aps']['0.2']['miss_rate']['mean']:.3f} against "
-        f"{_pct(dgp['softmax_tuned']['0.15']['auto_rate']['mean'])} at "
-        f"{dgp['softmax_tuned']['0.15']['miss_rate']['mean']:.3f}. What Mondrian calibration adds "
-        "is a bound on the miss rate that holds in finite samples.", "",
+        f"{_pct(mon['0.1']['auto_rate']['mean'])} at {mon['0.1']['miss_rate']['mean']:.3f}. What "
+        "Mondrian calibration adds is a bound on the miss rate that holds in finite samples.", "",
     ]
 
 
@@ -363,6 +380,7 @@ def _limitations(s: dict[str, Any]) -> str:
     d, g, c = res["dataset"], res["date_grouped"], res["calibration_counts"]["pathologic"]
     row_accuracy = res["methods"]["argmax"]["coverage"]["mean"]
     return "\n".join([
+        *patient_limitations(s["patients"]),
         f"- **Row-level exchangeability fails on CTG.** The {d['rows']:,} rows come from "
         f"{d['recordings']} recordings on {d['acquisition_dates']} dates. Holding out whole dates "
         f"lowers accuracy from {row_accuracy:.3f} to {g['accuracy']['mean']:.3f} and gives "
@@ -376,12 +394,29 @@ def _limitations(s: dict[str, Any]) -> str:
     ])
 
 
+def _join(*parts: list[str]) -> str:
+    return "\n".join(line for part in parts for line in part).strip()
+
+
 def readme_blocks(s: dict[str, Any]) -> dict[str, str]:
     """Markdown for each generated README section."""
-    sections = (_coverage_law_section, _class_conditional_section, _exchangeability_section,
-                _risk_control_section, _shift_section, _escalation_section)
-    results = "\n".join(line for make in sections for line in make(s)).strip()
-    return {"results": results, "limitations": _limitations(s)}
+    fetal, simulated = (
+        [make(s, key) for make in (_class_conditional_section, _risk_control_section,
+                                   _shift_section, _escalation_section)]
+        for key in ("ctg", "dgp"))
+    return {
+        "patients": patients_section(s["patients"]),
+        "fetal": _join(fetal[0], _exchangeability_section(s), *fetal[1:]),
+        "simulated": _join(_coverage_law_section(s), *simulated),
+        "limitations": _limitations(s),
+    }
+
+
+def documents(s: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """Generated blocks of every Markdown document."""
+    return {"README.md": readme_blocks(s), "SUMMARY.md": {
+        "summary": summary_text(s["patients"], s)}}
+
 
 def _tex_ms(s: Stat, digits: int = 3) -> str:
     return f"{s['mean']:.{digits}f}\\,{{\\scriptsize$\\pm$\\,{s['std']:.{digits}f}}}"
@@ -402,11 +437,13 @@ def tex_block(s: dict[str, Any]) -> str:
         lines.append(rf"\setres{{{key}}}{{{text}}}")
         if key.startswith("risk_control"):
             lines.append(rf"\setres{{{key}.d4}}{{{value:.4f}}}")
-        elif key.endswith((".mean", ".std")) or "frequencies" in key or "fraction" in key:
+        elif (key.endswith((".mean", ".std", ".estimate", ".low", ".high", "high_share",
+                             "any_infinite_threshold"))
+              or "frequencies" in key or "fraction" in key):
             lines.append(rf"\setres{{{key}.pct}}{{{100 * value:.1f}}}")
         if "openml_id" in key:
             lines.append(rf"\setres{{{key}_plain}}{{{value}}}")  # an identifier, not a count
-        if "calibration_counts" in key:
+        if "calibration_counts" in key or "ess_high" in key:
             lines.append(rf"\setres{{{key}.d1}}{{{value:.1f}}}")
 
     def body(name: str, rows: list[str]) -> None:
@@ -416,7 +453,7 @@ def tex_block(s: dict[str, Any]) -> str:
 
     rows = []
     for res in s["class_conditional"].values():
-        rows.append(rf"\midrule \multicolumn{{7}}{{l}}{{\emph{{{res['title']}}}}} \\")
+        rows.append(rf"\midrule \multicolumn{{7}}{{l}}{{\emph{{{shown_title(res['title'])}}}}} \\")
         for m, label in METHODS_EXP2.items():
             r = res["methods"][m]
             cells = [_tex_ms(r["coverage"]), *[_tex_ms(c) for c in r["class_coverage"][:2]],
@@ -431,28 +468,31 @@ def tex_block(s: dict[str, Any]) -> str:
             cells = [f"{r[k]['mean']:.3f}" for k in (
                 "accuracy", "ece_raw", "ece_scaled", "brier_raw", "brier_scaled",
                 "class0_coverage_lac", "class0_coverage_mondrian")]
-            rows.append(f"{res['title']}, {label} & " + " & ".join(cells) + r" \\")
+            rows.append(f"{shown_title(res['title'])}, {label} & " + " & ".join(cells) + r" \\")
     body("tableAblation", rows)
+    for name, table in tex_tables(s["patients"]).items():
+        body(name, table)
     return "\n".join(lines) + "\n"
 
 
 def render() -> None:
-    """Write ``summary.json``, the README sections and ``report/results.tex``."""
+    """Write ``summary.json``, the generated Markdown sections and ``report/results.tex``."""
     raw = _load()
     summary = build_summary(raw)
-    meta = {"generated_from": [f"results/{n}.json" for n in EXPERIMENTS],
+    meta = {"generated_from": [f"results/{n}.json" for n in raw],
             "master_seed": raw[EXPERIMENTS[0]]["metadata"]["master_seed"]}
     (RESULTS / "summary.json").write_text(
         json.dumps({"metadata": meta, "results": summary}, indent=1) + "\n")
     (ROOT / "report").mkdir(exist_ok=True)
     (ROOT / "report" / "results.tex").write_text(tex_block(summary))
-    readme = ROOT / "README.md"
-    text = readme.read_text()
-    for name, block in readme_blocks(summary).items():
-        begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
-        head, rest = text.split(begin, 1)
-        text = f"{head}{begin}\n\n{block}\n\n{end}{rest.split(end, 1)[1]}"
-    readme.write_text(text)
+    for file, blocks in documents(summary).items():
+        path = ROOT / file
+        text = path.read_text()
+        for name, block in blocks.items():
+            begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
+            head, rest = text.split(begin, 1)
+            text = f"{head}{begin}\n\n{block}\n\n{end}{rest.split(end, 1)[1]}"
+        path.write_text(text)
 
 
 if __name__ == "__main__":

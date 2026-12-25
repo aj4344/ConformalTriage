@@ -31,6 +31,7 @@ from common import (
     save_figure,
     save_results,
     set_style,
+    shown_title,
     summarize_records,
 )
 
@@ -146,7 +147,7 @@ def plot(results: dict[str, Any], figure: str) -> None:
         ax.set_yticks([0, 0.05, 0.10, 0.15])
         ax.set_xlim(0, 0.155)
         ax.set_xticks([0, 0.05, 0.10, 0.15])
-        ax.set_ylabel(res["title"])
+        ax.set_ylabel(shown_title(res["title"]))
     axes[0][0].set_title("(a) Test risk")
     axes[0][1].set_title(r"(b) CRC risk $-\ \alpha_{\mathrm{risk}}$ ($\times 10^{-3}$)")
     axes[0][2].set_title("(c) Mean set size")

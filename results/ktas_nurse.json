@@ -1,0 +1,194 @@
+{
+ "metadata": {
+  "experiment": "ktas_nurse",
+  "master_seed": 42,
+  "config": {
+   "trials": 200,
+   "alpha": 0.1,
+   "bootstrap": 10000
+  },
+  "versions": {
+   "python": "3.13.18",
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "scikit-learn": "1.10.0"
+  }
+ },
+ "results": {
+  "model_vs_nurse": {
+   "accuracy": {
+    "first": {
+     "estimate": 0.68399347,
+     "low": 0.6637796,
+     "high": 0.70341759
+    },
+    "second": {
+     "estimate": 0.88555643,
+     "low": 0.86740331,
+     "high": 0.90292028
+    },
+    "difference": {
+     "estimate": -0.20156296,
+     "low": -0.22533557,
+     "high": -0.17765989
+    },
+    "difference_excludes_zero": true
+   },
+   "missed_high": {
+    "first": {
+     "estimate": 0.45845311,
+     "low": 0.40996264,
+     "high": 0.50593804
+    },
+    "second": {
+     "estimate": 0.13821138,
+     "low": 0.09623431,
+     "high": 0.18217054
+    },
+    "difference": {
+     "estimate": 0.32024172,
+     "low": 0.26602524,
+     "high": 0.37508843
+    },
+    "difference_excludes_zero": true
+   }
+  },
+  "second_reader": {
+   "n_eligible": 1035,
+   "n_nurse_misses": 34,
+   "n_others": 1001,
+   "rules": {
+    "mondrian_lac": {
+     "caught": {
+      "estimate": 0.80330115,
+      "low": 0.72090357,
+      "high": 0.87574297
+     },
+     "others_flagged": {
+      "estimate": 0.45570848,
+      "low": 0.43355847,
+      "high": 0.47855214
+     }
+    },
+    "mondrian_aps": {
+     "caught": {
+      "estimate": 0.8201851,
+      "low": 0.75191908,
+      "high": 0.88082295
+     },
+     "others_flagged": {
+      "estimate": 0.53064398,
+      "low": 0.51203544,
+      "high": 0.54958244
+     }
+    },
+    "top_risk": {
+     "caught": {
+      "estimate": 0.80330115,
+      "low": 0.72090357,
+      "high": 0.87574297
+     },
+     "others_flagged": {
+      "estimate": 0.45570848,
+      "low": 0.43355847,
+      "high": 0.47855214
+     }
+    },
+    "top_risk_aps_count": {
+     "caught": {
+      "estimate": 0.84473588,
+      "low": 0.7691639,
+      "high": 0.90866306
+     },
+     "others_flagged": {
+      "estimate": 0.52897038,
+      "low": 0.50671024,
+      "high": 0.55155103
+     }
+    },
+    "random": {
+     "caught": {
+      "estimate": 0.46988924,
+      "low": 0.46420928,
+      "high": 0.47525191
+     },
+     "others_flagged": {
+      "estimate": 0.46634554,
+      "low": 0.46530824,
+      "high": 0.4674036
+     }
+    },
+    "random_aps_count": {
+     "caught": {
+      "estimate": 0.54267336,
+      "low": 0.53667056,
+      "high": 0.54852871
+     },
+     "others_flagged": {
+      "estimate": 0.53875568,
+      "low": 0.53769493,
+      "high": 0.53984118
+     }
+    }
+   },
+   "differences": {
+    "mondrian_lac_minus_top_risk": {
+     "caught": {
+      "estimate": 0.0,
+      "low": 0.0,
+      "high": 0.0,
+      "excludes_zero": false
+     },
+     "others_flagged": {
+      "estimate": 0.0,
+      "low": 0.0,
+      "high": 0.0,
+      "excludes_zero": false
+     }
+    },
+    "mondrian_lac_minus_random": {
+     "caught": {
+      "estimate": 0.33341191,
+      "low": 0.25375266,
+      "high": 0.40411176,
+      "excludes_zero": true
+     },
+     "others_flagged": {
+      "estimate": -0.01063706,
+      "low": -0.03274074,
+      "high": 0.01203617,
+      "excludes_zero": false
+     }
+    },
+    "mondrian_aps_minus_top_risk_aps_count": {
+     "caught": {
+      "estimate": -0.02455078,
+      "low": -0.04829145,
+      "high": 0.00015593,
+      "excludes_zero": false
+     },
+     "others_flagged": {
+      "estimate": 0.00167361,
+      "low": -0.00512543,
+      "high": 0.00829583,
+      "excludes_zero": false
+     }
+    },
+    "mondrian_aps_minus_random_aps_count": {
+     "caught": {
+      "estimate": 0.27751174,
+      "low": 0.21196513,
+      "high": 0.33563191,
+      "excludes_zero": true
+     },
+     "others_flagged": {
+      "estimate": -0.00811169,
+      "low": -0.02657972,
+      "high": 0.01063793,
+      "excludes_zero": false
+     }
+    }
+   }
+  }
+ }
+}

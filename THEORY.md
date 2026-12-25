@@ -338,7 +338,46 @@ w(x) \le \frac{\alpha}{1-\alpha} \sum_{i \le n} w(X_i)
 
 In words: if the new patient's own share of the weight is larger than α, no finite threshold is valid. The method then returns **every label**. This is deliberate. It keeps coverage by giving no information and leaving the case to a clinician. It happens often when the shift is strong.
 
-### The synthetic experiment
+### Weights inside each class
+
+Section 3 gave every class its own threshold. The same can be done with weights: use only the calibration patients of one class, weight them by the same w(x), and repeat for each class.
+
+**Proposition 4.** If the key condition holds, this covers each class y with probability at least 1 − α in the new clinic.
+
+<details>
+<summary>Full proof</summary>
+
+Write p for densities at the old clinic and q for the new one. By Bayes' rule and the key condition q(y | x) = p(y | x):
+
+```math
+q(x \mid y) = \frac{q(x)\, p(y \mid x)}{q(y)} = w(x)\, \frac{p(x)\, p(y \mid x)}{q(y)} = \frac{p(y)}{q(y)}\, w(x)\, p(x \mid y)
+```
+
+So inside class y the right weight is w(x) times a number that does not depend on x. Only ratios of weights matter, so w(x) itself can be used, and Lemma 2 applies within the class. ∎
+
+</details>
+
+### What weighting can fix, and what it cannot
+
+Take only the high-acuity patients, with α = 0.10. Suppose there are two kinds:
+
+- **Typical** patients, whom the model recognises. Their score is 0.2.
+- **Hidden** patients, whom the model rates as harmless. Their score is 0.9.
+
+At the old hospital 95% are typical and 5% are hidden. A threshold of 0.2 covers 95% of them, which is enough.
+
+| At the new hospital | What is different | Without weights | With the right weights |
+|---|---|---|---|
+| **The patient mix changes:** 60% typical, 40% hidden | how often each kind of patient comes | threshold 0.2, coverage 60% | hidden patients get weight 8 (0.40 / 0.05) and typical ones 0.63, so the threshold rises to 0.9, coverage 100% |
+| **The meaning of symptoms changes:** the same measurements now lead to a different urgency level | which label belongs to the same x | coverage can take any value | nothing changes: the measurements look the same, so every weight is 1 |
+
+Weights are computed from the measurements x alone, never from labels. In the first row the measurements show the change, and weighting corrects for it. In the second row they show nothing. New staff rules, another way of writing down symptoms, or stricter experts are changes of this second kind. No method that sees only unlabelled patients can detect or repair them.
+
+Labelled patients from the new hospital can. Recomputing the thresholds on them makes calibration and new patients exchangeable again, so Section 3 applies directly, whatever changed. The price is labels: at α = 0.10 at least 9 high-acuity patients are needed, which means far more patients in total when high acuity is rare.
+
+A move between real hospitals usually changes both things at once. The weights may also be too uneven to use, as the emergency-patient results in the README show.
+
+### The simulated experiment
 
 The generator tilts the patient mix by a factor $`e^{\beta^\top x}`$. For normally distributed measurements with covariance Σ, this only moves the mean from 0 to Σβ. The yes/no subgroup flag stays yes/no, with its odds multiplied by $`e^{\beta_j}`$. So shifted patients can be sampled exactly, and the true weights are known. The experiments do not shift the flag, so the effective share of the sample shrinks as
 
@@ -348,7 +387,7 @@ The generator tilts the patient mix by a factor $`e^{\beta^\top x}`$. For normal
 
 ### When the weights are estimated
 
-In practice w is unknown and is estimated with a second model that tells the two clinics apart. The guarantee then holds for the clinic that the *estimated* weights describe. Coverage in the real new clinic can fall short by at most the total variation distance between the two. In the synthetic experiment this model has exactly the right form, which favours the estimate. The estimate is also fitted on the same measurements it then weights, so even this statement is approximate.
+In practice w is unknown and is estimated with a second model that tells the two clinics apart. The guarantee then holds for the clinic that the *estimated* weights describe. Coverage in the real new clinic can fall short by at most the total variation distance between the two. In the simulated experiment this model has exactly the right form, which favours the estimate. The estimate is also fitted on the same measurements it then weights, so even this statement is approximate.
 
 ## 6. Guarantees for the escalation policy
 
@@ -396,6 +435,7 @@ Three points refine the original specification of this project.
 | Limitation | What it means |
 |---|---|
 | Concept drift | All results assume the same measurements mean the same thing at calibration and at test time. A new disease or a new triage rule breaks this, and weighting cannot detect or repair it. |
+| Few patients | The emergency study has 1,267 patients. Repeated splits reuse them, so the spread over splits says how much the result depends on the split, not how much it would change with new patients. |
 | Support mismatch | If the new clinic has kinds of patients that calibration never saw, no valid weight exists. A second model still returns numbers. In the disjoint-cohort test of experiment 4 most thresholds are infinite, so the high coverage there comes from full sets, not from a correction. |
 | Small classes | Just above the minimum size, a class threshold is close to its largest score. Sets are large and vary between calibration sets. |
 | Dependent rows | The 2,126 CTG rows are overlapping pieces of 352 recordings made on 48 dates. Splitting by row gives guarantees about another piece of a known recording, not about a new patient. Splitting by date lowers accuracy and makes coverage vary more (see the README, "Exchangeability audit"). |

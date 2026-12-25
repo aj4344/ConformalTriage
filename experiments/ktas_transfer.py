@@ -226,6 +226,10 @@ def plot(results: dict[str, Any]) -> None:
         ax.errorbar(np.arange(len(columns)) + shift, [c["mean"] for c in cells],
                     yerr=[c["std"] for c in cells], fmt=marker, color=OKABE_ITO[color],
                     elinewidth=1.0, markersize=5.5, label=label)
+        for i, (place, m, _) in enumerate(columns):
+            if res[place][m].get("infinite_rate", {"mean": 0.0})["mean"] > 1 - MIN_FINITE:
+                ax.plot(i + shift, cells[i]["mean"], marker=marker, markersize=5.5,
+                        color=OKABE_ITO[color], markerfacecolor="white", zorder=5)
         sizes = [int(n) for n in res["recalibration"]]
         steps = np.arange(len(sizes) + 1)
         ys = [res["transfer"]["mondrian"], *res["recalibration"].values()]
@@ -252,7 +256,7 @@ def plot(results: dict[str, Any]) -> None:
     cx.set_ylim(0, 1.03)
     ax.grid(axis="x", visible=False)
     bx.plot([], [], marker="o", linestyle="", color=OKABE_ITO["grey"], markerfacecolor="white",
-            label="High-class threshold infinite in over 5% of splits")
+            label="High-class threshold infinite in over 5% of cases")
     handles, labels = ax.get_legend_handles_labels()
     extra = bx.get_legend_handles_labels()
     fig.legend(handles + extra[0][1:], labels + extra[1][1:], loc="outside lower center", ncol=4)

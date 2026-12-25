@@ -28,6 +28,7 @@ from common import (
     save_figure,
     save_results,
     set_style,
+    shown_title,
     summarize_records,
 )
 
@@ -130,7 +131,7 @@ def plot(results: dict[str, Any], figure: str) -> None:
                             alpha=0.13, linewidth=0)
             ax.plot(auto, miss, color=OKABE_ITO[color], marker=marker,
                     linestyle=line, linewidth=1.3, markersize=4.5, label=label)
-        ax.set_title(res["title"])
+        ax.set_title(shown_title(res["title"]))
         ax.set_xlabel("Automated triage rate")
         ax.set_ylim(0, None)
     axes[0][0].set_ylabel("High-acuity miss rate")

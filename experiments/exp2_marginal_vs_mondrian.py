@@ -19,6 +19,7 @@ from common import (
     save_figure,
     save_results,
     set_style,
+    shown_title,
     summarize_records,
     trial_dataset,
 )
@@ -198,7 +199,7 @@ def plot(results: dict[str, Any], figure: str = "fig2_class_conditional_coverage
         freq = res["class_frequencies"]
         ax.set_xticks(range(k), [f"{n}\n({f:.1%})" for n, f in
                                  zip(res["class_names"], freq, strict=True)])
-        ax.set_title(res["title"])
+        ax.set_title(shown_title(res["title"]))
         ax.grid(axis="x", visible=False)
     lowest = min(c["mean"] - c["std"] for r in results.values() for m in r["methods"].values()
                  for c in m["class_coverage"])

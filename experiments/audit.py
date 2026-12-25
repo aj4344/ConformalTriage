@@ -1,11 +1,11 @@
-"""Check that the numbers in README.md and report/report.tex come from ``results/``.
+"""Check that the numbers in README.md, SUMMARY.md and report/report.tex come from ``results/``.
 
 Usage: python experiments/audit.py [--rerun]
 
-1. ``summary.json``, the generated README sections and ``report/results.tex`` equal what
+1. ``summary.json``, the generated README and SUMMARY sections and ``report/results.tex`` equal what
    ``render.py`` builds from the experiment files now on disk.
-2. Every numeral in a generated README section equals some stored value at printed precision.
-3. Every numeral typed elsewhere in either document is listed below, with the key that stores
+2. Every numeral in a generated section equals some stored value at printed precision.
+3. Every numeral typed elsewhere in these documents is listed below, with the key that stores
    its value or with the reason why it is not a result. An unlisted numeral is an error.
 4. Every key the report reads exists.
 5. No tracked text file contains an emoji.
@@ -28,13 +28,14 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import RESULTS, ROOT  # noqa: E402
-from render import EXPERIMENTS, build_summary, flatten, readme_blocks, tex_block  # noqa: E402
+from render import _load, build_summary, documents, flatten, tex_block  # noqa: E402
 
 NUMERAL = re.compile(r"(?<![\w.\\])\d+(?:,\d{3})*(?:\.\d+)?")
 CTG, DGP = "class_conditional.ctg", "class_conditional.dgp"
 
 # Numeral -> result key, or "1 - key". The stored value must round to the numeral.
 README_KEYS = {
+    "1,267": "patients.dataset.rows",
     "2,126": f"{CTG}.dataset.rows",
     "21": f"{CTG}.dataset.features",
     "1466": f"{CTG}.dataset.openml_id_without_acuity_label",
@@ -42,6 +43,7 @@ README_KEYS = {
     "10": f"{CTG}.dataset.dropped_leaking_columns",
     "1,000": "settings.exp4.n_cal",
     "0.90": "1 - settings.exp2.alpha",
+    "90": "1 - settings.exp2.alpha",
     "42": "settings.master_seed",
     "3": "settings.exp2.dgp_prevalence.0",
     "7": "settings.exp2.dgp_prevalence.1",
@@ -77,13 +79,12 @@ REPORT_KEYS = {
     "2.4": "settings.exp4.magnitudes.6",
 }
 SMALL = {str(i) for i in range(10)}  # class indices, list and panel numbers, formulas
-README_OTHER = SMALL | {"14", "2019"}  # volume and year of the KTAS paper
+README_OTHER = SMALL | {"14", "2019", "4.0"}  # volume, year and licence of the KTAS paper
 REPORT_OTHER = SMALL
 
 
 def _summary() -> dict[str, Any]:
-    raw = {n: json.loads((RESULTS / f"{n}.json").read_text()) for n in EXPERIMENTS}
-    return build_summary(raw)
+    return build_summary(_load())
 
 
 def _matches(numeral: str, value: float) -> bool:
@@ -113,28 +114,33 @@ def _check_typed(name: str, text: str, keys: dict[str, str], other: set[str],
     return errors
 
 
-def check_readme(summary: dict[str, Any]) -> list[str]:
+def check_markdown(summary: dict[str, Any]) -> list[str]:
     """Generated sections are current and typed numerals are traced."""
     flat = flatten(summary)
     lac = "methods.lac.coverage.std"
     pool = [*flat.values(), *(1 - flat[f"settings.{k}"] for k in
                               ("exp2.alpha", "exp4.alpha", "exp5.delta")),
             flat[f"{CTG}.date_grouped.lac_coverage.std"] / flat[f"{CTG}.{lac}"]]
-    text, errors = (ROOT / "README.md").read_text(), []
-    for name, block in readme_blocks(summary).items():
-        begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
-        head, rest = text.split(begin, 1)
-        found, tail = rest.split(end, 1)
-        if found.strip() != block.strip():
-            errors.append(f"README.md: section {name} is stale; run run_all.py --render-only")
-        body = re.sub(r"### Experiment \d|\(experiment \d\)|\+1 correction", "", found)
-        body = re.sub(r"Uniform\(0, 1\)|n \+ 1 − k", "", body)
-        errors += [f"README.md ({name}): {num} matches no stored value: {ctx!r}"
-                   for num, ctx in _numerals(body) if not any(_matches(num, v) for v in pool)]
-        text = head + tail
-    text = text.split("## References")[0]
-    text = re.sub(r"```.*?```|`(?!data_id)[^`]*`|\]\([^)]*\)|e0216972", " ", text, flags=re.S)
-    return errors + _check_typed("README.md", text, README_KEYS, README_OTHER, flat)
+    errors = []
+    for file, blocks in documents(summary).items():
+        text = (ROOT / file).read_text()
+        for name, block in blocks.items():
+            begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
+            head, rest = text.split(begin, 1)
+            found, tail = rest.split(end, 1)
+            if found.strip() != block.strip():
+                errors.append(f"{file}: section {name} is stale; run run_all.py --render-only")
+            body = re.sub(r"### Experiment \d|\(experiment \d\)|\+1 correction", "", found)
+            body = re.sub(r"Uniform\(0, 1\)|n \+ 1 − k|\]\([^)]*\)", "", body)
+            errors += [f"{file} ({name}): {num} matches no stored value: {ctx!r}"
+                       for num, ctx in _numerals(body)
+                       if not any(_matches(num, v) for v in pool)]
+            text = head + tail
+        text = text.split("## References")[0]
+        text = re.sub(r"```.*?```|`(?!data_id)[^`]*`|\]\([^)]*\)|e0216972", " ", text,
+                      flags=re.S)
+        errors += _check_typed(file, text, README_KEYS, README_OTHER, flat)
+    return errors
 
 
 def check_report(summary: dict[str, Any]) -> list[str]:
@@ -170,12 +176,12 @@ def check_documents() -> list[str]:
     summary = _summary()
     stored = json.loads((RESULTS / "summary.json").read_text())["results"]
     errors = [] if stored == summary else ["results/summary.json is stale"]
-    return errors + check_readme(summary) + check_report(summary) + check_emoji()
+    return errors + check_markdown(summary) + check_report(summary) + check_emoji()
 
 
 def _digests() -> dict[str, str]:
     files = [*RESULTS.glob("*.json"), *(ROOT / "figures").iterdir(),
-             ROOT / "report" / "results.tex", ROOT / "README.md"]
+             ROOT / "report" / "results.tex", ROOT / "README.md", ROOT / "SUMMARY.md"]
     return {str(f.relative_to(ROOT)): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
 
 

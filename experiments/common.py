@@ -186,6 +186,11 @@ SPECS = {
 KTAS_LEVELS = {"ktas3": 3, "ktas5": 5}
 
 
+def shown_title(title: str) -> str:
+    """Name for readers. Result files keep the old title, so they stay identical."""
+    return {"Clinical DGP": "Simulated data"}.get(title, title)
+
+
 def available_datasets() -> list[str]:
     """Dataset keys to run; KTAS only if ``data/ktas.csv`` is present."""
     keys = ["ctg", "dgp"]
@@ -272,6 +277,6 @@ __all__ = [
     "STREAM_BETA", "STREAM_BOOTSTRAP", "STREAM_COHORT", "STREAM_SHIFT", "STREAM_TRANSFER",
     "ClinicalShiftDGP", "Spec", "Trial",
     "available_datasets", "child_rng", "fit_ktas_model", "method_rng", "parallel", "prepare_trial",
-    "save_figure", "save_results", "set_style", "summarize", "summarize_records",
+    "save_figure", "save_results", "set_style", "shown_title", "summarize", "summarize_records",
     "trial_dataset",
 ]
