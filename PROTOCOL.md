@@ -133,6 +133,10 @@ existing L2 logistic domain classifier on the model's input matrix, fitted on so
 calibration inputs and target inputs, without labels. Effective sample size and the share of
 infinite thresholds are reported.
 
+**Weighted Mondrian LAC** (added, see section 11) uses the same estimated ratio, uncapped and
+capped at 10, but applies the weighted quantile separately to the calibration patients of each
+class.
+
 **Recalibration.** The source model is kept. Thresholds are recomputed from 25, 50, 100 or
 200 labelled target patients drawn at random, not stratified (each smaller sample is part of
 the next larger one), and tested on all other target patients. A sample size **restores**
@@ -194,4 +198,22 @@ clinical use.
 
 ## 11. Changes after the first commit
 
-Listed here with the reason. None so far.
+Listed here with the reason.
+
+**Before any model was fitted to this dataset in this repository**
+
+1. *Weighted Mondrian LAC added to 7D.* Weighted marginal prediction targets overall coverage,
+   but the main measure is high-acuity coverage. The class-wise version compares like with
+   like.
+2. *Patient-level intervals added to 7C, 7D and 7E.* The bootstrap of section 7E is also used
+   for primary comparisons 1, 2 and 4 and for nurse against model (accuracy, missed high-acuity
+   share). Reason: the spread across splits is not the uncertainty for new patients, so these
+   comparisons need an interval that treats patients as the unit. Home and transfer patients
+   are different people and are resampled independently; all other differences are paired.
+3. *Random flagging is computed exactly.* Its expected flag rate is the number flagged divided
+   by the number eligible, so no random draws are needed.
+4. *The context model of 7D* (built and tested at the target) is the home reference of the
+   opposite direction. It is not fitted twice.
+5. *Worked example for the summary.* Fixed rule: in split 0, the high-acuity test patient with
+   the lowest row number whose most probable class is not high. The example is shown whether or
+   not its prediction set contains high.
