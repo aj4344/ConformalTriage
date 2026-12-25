@@ -371,7 +371,7 @@ At the old hospital 95% are typical and 5% are hidden. A threshold of 0.2 covers
 | **The patient mix changes:** 60% typical, 40% hidden | how often each kind of patient comes | threshold 0.2, coverage 60% | hidden patients get weight 8 (0.40 / 0.05) and typical ones 0.63, so the threshold rises to 0.9, coverage 100% |
 | **The meaning of symptoms changes:** the same measurements now lead to a different urgency level | which label belongs to the same x | coverage can take any value | nothing changes: the measurements look the same, so every weight is 1 |
 
-Weights are computed from the measurements x alone, never from labels. In the first row the measurements show the change, and weighting corrects for it. In the second row they show nothing. New staff rules, another way of writing down symptoms, or stricter experts are changes of this second kind. No method that sees only unlabelled patients can detect or repair them.
+Weights are computed from the measurements x alone, never from labels. In the first row the measurements show the change, and weighting corrects for it. In the second row they show nothing. New triage rules or stricter experts are changes of this second kind. No method that sees only unlabelled patients can detect or repair them.
 
 Labelled patients from the new hospital can. Recomputing the thresholds on them makes calibration and new patients exchangeable again, so Section 3 applies directly, whatever changed. The price is labels: at α = 0.10 at least 9 high-acuity patients are needed, which means far more patients in total when high acuity is rare.
 
