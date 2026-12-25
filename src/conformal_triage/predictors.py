@@ -389,11 +389,65 @@ class WeightedShiftConformalPredictor(_ScorePredictor):
         return np.asarray(s <= self.thresholds_[:, None])
 
 
+class WeightedMondrianConformalPredictor(WeightedShiftConformalPredictor):
+    """Class-conditional weighted conformal prediction under covariate shift.
+
+    Each class c has its own weighted quantile, computed from the calibration points with label
+    c only, with the weight w(x) of the test point on +inf. If P(Y | X) is the same at source
+    and target, then
+
+    ::
+
+        target density of x given y  =  constant(y) · w(x) · source density of x given y
+
+    so the marginal ratio w is, up to a constant that cancels, also the right ratio inside
+    every class, and Corollary 1 of Tibshirani et al. (2019) applies class by class:
+    P(Y ∈ C(X) | Y = y) ≥ 1 − α on the target. The argument fails if P(Y | X) changes.
+
+    Parameters and attributes are those of `WeightedShiftConformalPredictor`; after `predict`,
+    ``thresholds_`` has shape (N, K). ``class_n_eff_`` is the effective sample size per class.
+    """
+
+    def calibrate(
+        self,
+        probs: ArrayLike,
+        y: ArrayLike,
+        x_cal: FloatArray,
+        x_target: FloatArray | None = None,
+    ) -> WeightedMondrianConformalPredictor:
+        """Store calibration scores, weights and labels."""
+        super().calibrate(probs, y, x_cal, x_target)
+        self._cal_labels = np.asarray(y, dtype=np.int64)
+        assert self.n_classes_ is not None
+        self.class_n_eff_ = np.array([
+            kish_effective_sample_size(self._cal_weights[self._cal_labels == c])
+            if (self._cal_labels == c).any() else 0.0
+            for c in range(self.n_classes_)
+        ])
+        return self
+
+    def predict(self, probs: ArrayLike, x: FloatArray) -> BoolArray:
+        """Return the (N, K) membership matrix."""
+        s = self._test_scores(probs)
+        if self.ratio_ is None:
+            raise RuntimeError("calibrate must be called before predict")
+        w = self.ratio_(x)
+        self.thresholds_ = np.column_stack([
+            weighted_conformal_quantile(
+                self._cal_scores[self._cal_labels == c],
+                self._cal_weights[self._cal_labels == c], w, self.alpha,
+            )
+            for c in range(s.shape[1])
+        ])
+        return np.asarray(s <= self.thresholds_)
+
+
 __all__ = [
     "ConformalRiskController",
     "DomainClassifierRatio",
     "MondrianConformalPredictor",
     "SplitConformalPredictor",
+    "WeightedMondrianConformalPredictor",
     "WeightedShiftConformalPredictor",
     "crc_threshold",
 ]

@@ -1,0 +1,56 @@
+{
+ "metadata": {
+  "experiment": "ktas_routing_patients",
+  "master_seed": 42,
+  "config": {
+   "trials": 200,
+   "alpha": 0.1,
+   "bootstrap": 10000,
+   "level": 0.1
+  },
+  "versions": {
+   "python": "3.13.18",
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "scikit-learn": "1.10.0"
+  }
+ },
+ "results": {
+  "auto_rate": {
+   "first": {
+    "estimate": 0.20972947,
+    "low": 0.19731362,
+    "high": 0.22239031
+   },
+   "second": {
+    "estimate": 0.32099453,
+    "low": 0.30233978,
+    "high": 0.33988272
+   },
+   "difference": {
+    "estimate": -0.11126506,
+    "low": -0.1224762,
+    "high": -0.10004602
+   },
+   "difference_excludes_zero": true
+  },
+  "miss_rate": {
+   "first": {
+    "estimate": 0.04554737,
+    "low": 0.03401657,
+    "high": 0.05877054
+   },
+   "second": {
+    "estimate": 0.10471382,
+    "low": 0.08086255,
+    "high": 0.13122997
+   },
+   "difference": {
+    "estimate": -0.05916645,
+    "low": -0.07734703,
+    "high": -0.04255499
+   },
+   "difference_excludes_zero": true
+  }
+ }
+}

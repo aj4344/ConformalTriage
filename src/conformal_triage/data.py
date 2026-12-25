@@ -15,8 +15,10 @@ Tibshirani, Foygel Barber, Candes and Ramdas (2019). Conformal prediction under 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from io import StringIO
 from itertools import combinations
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -42,7 +44,10 @@ def child_rng(*key: int, seed: int = MASTER_SEED) -> np.random.Generator:
 class Dataset:
     """A labelled triage dataset with ordered acuity classes.
 
-    ``groups`` optionally gives a block label for rows that are not independent.
+    ``groups`` optionally gives a block label for rows that are not independent. ``text``,
+    ``hospital`` and ``nurse`` are filled only by `load_ktas`: the free-text complaint, the
+    site of the visit, and the triage nurse's level on the same scale as ``y``. The nurse
+    level is a comparison, never an input.
     """
 
     name: str
@@ -52,6 +57,9 @@ class Dataset:
     class_names: tuple[str, ...]
     high_acuity: tuple[int, ...]
     groups: IntArray | None = None
+    text: tuple[str, ...] | None = None
+    hospital: IntArray | None = None
+    nurse: IntArray | None = None
 
     @property
     def n_classes(self) -> int:
@@ -345,18 +353,51 @@ def generate_clinical_shift_data(
 
 
 # --------------------------------------------------------------------------------------
-# Benchmark C: optional Korean Triage and Acuity Scale CSV
+# Benchmark C: Korean Triage and Acuity Scale, real emergency department visits
 # --------------------------------------------------------------------------------------
 
 _KTAS_NUMERIC = ("Age", "NRS_pain", "SBP", "DBP", "HR", "RR", "BT")
 _KTAS_CATEGORICAL = ("Sex", "Arrival mode", "Injury", "Mental")
 _KTAS_LABEL = "KTAS_expert"
 
+# Study inputs (PROTOCOL.md). Codes are fixed by the codebook, not learned from the rows.
+_KTAS_VALUES = ("Age", "NRS_pain", "SBP", "DBP", "HR", "RR", "BT")
+_KTAS_CODES: dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {
+    "Sex": ((1, 2), (2,)),
+    "Arrival mode": ((1, 2, 3, 4, 5, 6, 7), (1, 2, 3, 4, 5, 6, 7)),
+    "Injury": ((1, 2), (2,)),
+    "Mental": ((1, 2, 3, 4), (1, 2, 3, 4)),
+    "Pain": ((0, 1, 2), (1,)),
+}
+KTAS_CLASSES = {
+    3: ("High", "Urgent", "Lower"),
+    5: ("Level 1", "Level 2", "Level 3", "Level 4", "Level 5"),
+}
+KTAS_FORBIDDEN = (
+    "KTAS_RN", "Diagnosis in ED", "Disposition", "Error_group", "Length of stay_min",
+    "KTAS duration_min", "mistriage",
+)
+
+
+def _read_ktas_frame(path: str | Path) -> Any:
+    """Read the published XLSX, or a CSV copy of it, as a table of strings."""
+    import pandas as pd
+
+    if Path(path).suffix.lower() == ".xlsx":
+        frame = pd.read_excel(path, dtype=str)
+    else:
+        text = Path(path).read_bytes().decode("latin-1")
+        sep = ";" if text.split("\n", 1)[0].count(";") > 3 else ","
+        frame = pd.read_csv(StringIO(text), sep=sep, dtype=str)
+    frame.columns = [str(c).strip() for c in frame.columns]
+    return frame
+
 
 def load_ktas_csv(path: str | Path) -> Dataset:
-    """Parse the KTAS emergency-triage file released with Moon et al. (2019).
+    """Five-level parser with zero-filled missing values and no free text.
 
-    The file is semicolon-separated Latin-1 with non-numeric codes for missing vitals. The
+    Reads the XLSX or a semicolon-separated Latin-1 CSV copy. `load_ktas` is the loader of
+    the study protocol; this one is kept for existing users. The
     expert label ``KTAS_expert`` in 1..5 becomes 0..4. Missing numeric values are left as a
     0 with an accompanying ``<name>_missing`` indicator, which uses no information from other
     rows and therefore cannot leak across splits. Diagnosis, disposition, length of stay and
@@ -364,12 +405,7 @@ def load_ktas_csv(path: str | Path) -> Dataset:
     """
     import pandas as pd
 
-    text = Path(path).read_bytes().decode("latin-1")
-    sep = ";" if text.split("\n", 1)[0].count(";") > 3 else ","
-    from io import StringIO
-
-    frame = pd.read_csv(StringIO(text), sep=sep, dtype=str)
-    frame.columns = [str(c).strip() for c in frame.columns]
+    frame = _read_ktas_frame(path)
     missing = [c for c in (*_KTAS_NUMERIC, *_KTAS_CATEGORICAL, _KTAS_LABEL)
                if c not in frame.columns]
     if missing:
@@ -397,3 +433,80 @@ def load_ktas_csv(path: str | Path) -> Dataset:
     levels = ("Level 1", "Level 2", "Level 3", "Level 4", "Level 5")
     return Dataset("KTAS", x, y, tuple(names), levels, (0, 1))
 
+
+def load_ktas(path: str | Path, levels: int = 3) -> Dataset:
+    """The KTAS study dataset of PROTOCOL.md, from the XLSX of Moon et al. (2019) or a CSV copy.
+
+    Only the columns listed here are read into ``x`` and ``text``. Columns in
+    ``KTAS_FORBIDDEN`` are recorded after triage or give away the answer. ``Saturation`` and
+    ``Group`` are left out as inputs because they identify the hospital.
+
+    Missing numeric values stay NaN, with a ``<name>_not_measured`` indicator. Imputation and
+    scaling belong to the model and must be fitted on the training split.
+
+    Parameters
+    ----------
+    path : str or Path
+        ``pone.0216972.s001.xlsx`` or a CSV copy.
+    levels : {3, 5}
+        3 merges the expert's KTAS levels into high (1, 2), urgent (3) and lower (4, 5).
+        5 keeps them.
+
+    Returns
+    -------
+    Dataset
+        ``text`` holds the chief complaint, ``hospital`` the ``Group`` code (1 local,
+        2 regional) and ``nurse`` the level given by the triage nurse.
+    """
+    import pandas as pd
+
+    if levels not in KTAS_CLASSES:
+        raise ValueError(f"levels must be 3 or 5, got {levels}")
+    frame = _read_ktas_frame(path)
+    needed = (*_KTAS_VALUES, *_KTAS_CODES, "Chief_complain", "Group", "KTAS_RN", _KTAS_LABEL)
+    missing = [c for c in needed if c not in frame.columns]
+    if missing:
+        raise ValueError(f"KTAS file lacks columns {missing}")
+
+    def numeric(column: str) -> FloatArray:
+        cleaned = frame[column].str.strip().str.replace(",", ".", regex=False)
+        return np.asarray(pd.to_numeric(cleaned, errors="coerce"), dtype=np.float64)
+
+    def coded(column: str, allowed: tuple[int, ...]) -> IntArray:
+        v = numeric(column)
+        if not np.isin(v, allowed).all():
+            raise ValueError(f"column {column!r} has values outside {allowed}")
+        return v.astype(np.int64)
+
+    columns: list[FloatArray] = []
+    names: list[str] = []
+    for col in _KTAS_VALUES:
+        v = numeric(col)
+        columns.append(v)
+        names.append(col)
+        if col != "Age":
+            columns.append(np.isnan(v).astype(float))
+            names.append(f"{col}_not_measured")
+    for col, (allowed, used) in _KTAS_CODES.items():
+        codes = coded(col, allowed)
+        for level in used:
+            columns.append((codes == level).astype(float))
+            names.append(f"{col}={level}")
+
+    def to_class(column: str) -> IntArray:
+        ktas = coded(column, (1, 2, 3, 4, 5))
+        if levels == 5:
+            return ktas - 1
+        return np.searchsorted([2, 3], ktas).astype(np.int64)
+
+    return Dataset(
+        "KTAS",
+        np.column_stack(columns),
+        to_class(_KTAS_LABEL),
+        tuple(names),
+        KTAS_CLASSES[levels],
+        (0,) if levels == 3 else (0, 1),
+        text=tuple(str(s).strip() for s in frame["Chief_complain"].fillna("")),
+        hospital=coded("Group", (1, 2)),
+        nurse=to_class("KTAS_RN"),
+    )

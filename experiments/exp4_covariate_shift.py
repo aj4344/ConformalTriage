@@ -154,7 +154,7 @@ def plot(results: dict[str, Any]) -> None:
         ax.plot(mags, mean, color=OKABE_ITO[color], marker=marker, linestyle=line, label=label)
     ax.axhline(1 - ALPHA, color="black", linewidth=1.0, linestyle=(0, (4, 3)),
                label=r"$1-\alpha$")
-    ax.set_title(r"(a) DGP coverage (mean $\pm$ s.d.)")
+    ax.set_title(r"(a) Simulated data (mean $\pm$ s.d.)")
     ax.set_ylabel("Coverage on shifted target")
 
     for m in ("oracle", "estimated"):

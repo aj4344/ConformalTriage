@@ -56,15 +56,15 @@
 
 \begin{abstract}
 \noindent
-Conformal prediction gives set-valued predictions with finite-sample coverage under exchangeability. In triage the marginal version of this guarantee can be met while the rare patients who need immediate care are covered far less often. We implement marginal, class-conditional, risk-controlling and covariate-shift-weighted conformal prediction from first principles and test them on a fetal cardiotocography benchmark and on a synthetic five-level triage distribution with a known density ratio. At a nominal level of 90\%, marginal prediction sets cover \res{class_conditional.ctg.methods.lac.class_coverage.0.mean.pct}\% of pathologic cardiotocograms; class-conditional calibration raises this to \res{class_conditional.ctg.methods.mondrian.class_coverage.0.mean.pct}\%, with mean set size changing from \res{class_conditional.ctg.methods.lac.mean_size.mean} to \res{class_conditional.ctg.methods.mondrian.mean_size.mean}. We show that monotonicity of an asymmetric under-triage loss needs a condition linking its two penalties, and we document four limits: risk control does not protect rare classes, weighted calibration abstains as the effective sample size falls, conformal routing does not improve on the empirical trade-off of a tuned softmax threshold on the real data, and the rows of that benchmark are not independent patients.
+Conformal prediction gives set-valued predictions with finite-sample coverage under exchangeability. We test what this offers for triage on \res{patients.dataset.rows} real patients of two Korean emergency departments, on fetal cardiotocograms, and on simulated data with a known density ratio. A model trained on the emergency data misses \res{patients.models.structured_text.missed_high.mean.pct}\% of high-acuity patients; the triage nurse misses \res{patients.models.nurse.missed_high.mean.pct}\%. At a nominal level of 90\%, marginal prediction sets cover \res{patients.coverage.ktas3.methods.lac.class_coverage.0.mean.pct}\% of high-acuity patients and class-conditional sets \res{patients.coverage.ktas3.methods.mondrian.class_coverage.0.mean.pct}\%, with \res{patients.coverage.ktas3.methods.mondrian.mean_size.mean} of 3 classes per set. This control does not survive a move to the other hospital: coverage falls to \res{patients.transfer.1_to_2.transfer.mondrian.class_coverage.0.mean.pct}\% and \res{patients.transfer.2_to_1.transfer.mondrian.class_coverage.0.mean.pct}\%, weighting by an estimated density ratio does not repair it, and recalibration on \res{patients.transfer.1_to_2.smallest_restoring_size} or \res{patients.transfer.2_to_1.smallest_restoring_size} local patients does so only by flagging most patients. We also give a condition under which an asymmetric under-triage loss is monotone, and document where risk control, conformal routing and row-level exchangeability fall short on the other two datasets.
 \end{abstract}
 
 \section{Introduction}
 A triage system assigns each patient an acuity level. The costs are asymmetric: sending an emergency to the waiting room is worse than sending a routine case to a physician. Reported accuracy says little about the first error, because urgent patients are few.
 
-Conformal prediction \citep{vovk2005} turns any probabilistic classifier into a set-valued one. The set contains the true label with probability at least $1-\alpha$ in finite samples, whatever the model. This suits triage, where a set such as \{emergent, urgent\} can be routed to a physician. But the basic guarantee is an average over patients. We ask four questions: does it hold for urgent patients (Section~\ref{sec:mondrian}), can the clinical cost be controlled directly (Section~\ref{sec:crc}), what happens when the patient mix changes (Section~\ref{sec:shift}), and does a safer policy follow (Section~\ref{sec:escalation})?
+Conformal prediction \citep{vovk2005} turns any probabilistic classifier into a set-valued one. The set contains the true label with probability at least $1-\alpha$ in finite samples, whatever the model. This suits triage, where a set such as \{emergent, urgent\} can be routed to a physician. But the basic guarantee is an average over patients. Our main question is about real emergency patients (Section~\ref{sec:patients}): how often does a model trained on a small dataset miss urgent patients, can conformal prediction control that, and does the control survive a move to a different hospital? Fetal records and simulated data then examine each method in more detail (Sections~\ref{sec:mondrian} to~\ref{sec:law}).
 
-The methods are known. The contributions are a compact implementation whose theoretical properties are tested numerically, a monotonicity condition for the under-triage loss, and an account of failure modes alongside the guarantees.
+The methods are known, and so is the idea of using them for triage. The contributions are a protocol-based test on real emergency patients, a compact implementation whose theoretical properties are tested numerically, a monotonicity condition for the under-triage loss, and an account of failure modes alongside the guarantees.
 
 \section{Mathematical Formulation}
 \label{sec:theory}
@@ -78,29 +78,6 @@ Let $S_i = s(X_i,Y_i)$ and $k = \lceil(1-\alpha)(n+1)\rceil$. The set $\C(x) = \
 \end{equation}
 We use the scores LAC, $1-\hat p_y(x)$ \citep{sadinle2019}; randomized APS, $\sum_{j<r_x(y)}\hat p_{\pi_x(j)}(x) + U\hat p_y(x)$ \citep{romano2020}; and RAPS, which adds $\lambda\max(r_x(y)-k_{\mathrm{reg}},0)$ \citep{angelopoulos2021}. Here $\pi_x$ sorts classes by decreasing probability and $r_x(y)$ is the rank of $y$.
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{fig1_beta_coverage_law.pdf}
-  \caption{Coverage given the calibration set over 1{,}000 calibration draws, with the Beta law \eqref{eq:beta} and the Kolmogorov--Smirnov statistic $D$ and $p$-value.}
-  \label{fig:beta}
-\end{figure}
-\begin{table*}[t]
-  \centering\small
-  \caption{Coverage at $\alpha=0.10$ (mean $\pm$ s.d.\ over 200 splits). Urgent 1 and Urgent 2 are the two most urgent classes: pathologic and suspect on CTG, resuscitation and emergent on the DGP. The clinical variant uses $\alpha_y=(0.02,0.05,0.10)$ on CTG and $(0.02,0.02,0.05,0.10,0.10)$ on the DGP.}
-  \label{tab:coverage}
-  \begin{tabular}{lcccccc}
-    \toprule
-    Method & Overall & Urgent 1 & Urgent 2 & Set size & Empty rate & SSCV \\
-    \tableClassConditional
-    \bottomrule
-  \end{tabular}
-\end{table*}
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.8\textwidth]{fig2_class_conditional_coverage.pdf}
-  \caption{Coverage within each true class (mean $\pm$ s.d.). Percentages are class frequencies.}
-  \label{fig:class}
-\end{figure*}
 \paragraph{Class-conditional calibration.}
 Marginal coverage is $\sum_y \pi_y \mathrm{Cov}_y$, so a class with prevalence $\pi_y\le\alpha$ may have coverage zero. Mondrian prediction \citep{vovk2005} computes a threshold $\hat q_y$ from the $n_y$ calibration points of each class at level $\alpha_y$.
 
@@ -128,7 +105,7 @@ Relative to $y$, a set is \emph{under} (loss $w(y)$, including $\emptyset$), \em
 A bound such as $\eta\le0.25$ alone is not enough. The empirical risk can also change when any label of a calibration point enters its set, so $\hat\tau$ is searched over all $nK$ scores and not only the $n$ true-label scores.
 
 \paragraph{Covariate shift.}
-If the target has covariate law $\tilde P_X$ and unchanged $P_{Y\mid X}$, weighting calibration points by $w=d\tilde P_X/dP_X$ and placing the test point's own weight at $+\infty$ restores coverage \citep{tibshirani2019}. The price is the Kish effective sample size $n_{\mathrm{eff}}=(\sum_i w_i)^2/\sum_i w_i^2$. For a Gaussian source and $w(x)\propto e^{\beta^\top x}$, $n_{\mathrm{eff}}/n\to e^{-\beta^\top\Sigma\beta}$. The threshold is infinite, and the set uninformative, when $w(x)>\frac{\alpha}{1-\alpha}\sum_i w(X_i)$.
+If the target has covariate law $\tilde P_X$ and unchanged $P_{Y\mid X}$, weighting calibration points by $w=d\tilde P_X/dP_X$ and placing the test point's own weight at $+\infty$ restores coverage \citep{tibshirani2019}. The price is the Kish effective sample size $n_{\mathrm{eff}}=(\sum_i w_i)^2/\sum_i w_i^2$. For a Gaussian source and $w(x)\propto e^{\beta^\top x}$, $n_{\mathrm{eff}}/n\to e^{-\beta^\top\Sigma\beta}$. If $P_{Y\mid X}$ is unchanged, $\tilde p(x\mid y)\propto w(x)\,p(x\mid y)$, so the same $w$ can be used inside each class, which gives a weighted Mondrian method. Weights depend on $x$ alone and cannot correct a change of $P_{Y\mid X}$. The threshold is infinite, and the set uninformative, when $w(x)>\frac{\alpha}{1-\alpha}\sum_i w(X_i)$.
 
 \paragraph{Escalation.}
 Let $\mathcal H=\{0,\dots,h\}$ be the high-acuity classes. A set that meets $\mathcal H$ raises an alert, a single low-acuity label is handled automatically (AUTO), and anything else goes to a physician.
@@ -138,16 +115,81 @@ Mondrian sets give $P(\mathrm{AUTO}\mid Y=y)\le\alpha_y$ for $y\in\mathcal H$. M
 
 \section{Experimental Setup}
 \paragraph{Data.}
-\emph{UCI CTG} \citep{ayres2000}: \res{class_conditional.ctg.dataset.rows} cardiotocogram segments, \res{class_conditional.ctg.dataset.features} features, classes pathologic (\res{class_conditional.ctg.class_frequencies.0.pct}\%), suspect (\res{class_conditional.ctg.class_frequencies.1.pct}\%) and normal (\res{class_conditional.ctg.class_frequencies.2.pct}\%). \emph{Clinical DGP}: five levels with prevalence 3, 7, 25, 40 and 25\% from an ordered probit on correlated Gaussian covariates and a noisy-record flag. The noise scale grows with age, so difficulty depends on the covariates that are shifted. Exponential tilting has a closed form, which gives exact shifted samples and an exact density ratio.
+\emph{Emergency patients} \citep{moon2019}: \res{patients.dataset.rows} visits to a local (\res{patients.dataset.hospitals.1.rows}) and a regional (\res{patients.dataset.hospitals.2.rows}) emergency department, with the level of the Korean Triage and Acuity Scale (KTAS) given by the nurse and by an expert panel. The label is the experts' level in three classes: high (KTAS 1 and 2, \res{patients.dataset.class_sizes.0} patients), urgent (3, \res{patients.dataset.class_sizes.1}) and lower (4 and 5, \res{patients.dataset.class_sizes.2}). Inputs are age, sex, arrival mode, injury, mental status, pain, vital signs and the chief complaint. The nurse's level and everything recorded after triage are excluded, as are the hospital and oxygen saturation, which is missing for one whole hospital.
+\emph{UCI CTG} \citep{ayres2000}: \res{class_conditional.ctg.dataset.rows} cardiotocogram segments, \res{class_conditional.ctg.dataset.features} features, classes pathologic (\res{class_conditional.ctg.class_frequencies.0.pct}\%), suspect (\res{class_conditional.ctg.class_frequencies.1.pct}\%) and normal (\res{class_conditional.ctg.class_frequencies.2.pct}\%). \emph{Simulated data}, used to check theorems where the truth is known: five levels with prevalence 3, 7, 25, 40 and 25\% from an ordered probit on correlated Gaussian covariates and a noisy-record flag. The noise scale grows with age, so difficulty depends on the covariates that are shifted. Exponential tilting has a closed form, which gives exact shifted samples and an exact density ratio.
 
 \paragraph{Protocol.}
-Data are split into $\mathcal D_{\mathrm{train}}$, $\mathcal D_{\mathrm{val}}$ (temperature and RAPS parameters), $\Dcal$ and $\mathcal D_{\mathrm{test}}$: 35/10/35/20\% on CTG and 2{,}000/500/2{,}500/5{,}000 points on the DGP. The last cut is not stratified, since fixing class counts would break exchangeability between calibration and test points. The base model is gradient boosting on CTG and logistic regression on the DGP. Results are averages over 200 splits with $\alpha=0.10$ unless stated; $\pm$ is the standard deviation across splits. The loss uses $w(y)=(K-y)/K$ and $\eta=0.1$.
+The emergency study follows \texttt{PROTOCOL.md}, committed before its results; an exploratory run had come earlier, so it is not a blind pre-registration. The model is an L2-penalized multinomial logistic regression on the measurements and TF-IDF features of the complaint. Medians, scaling and vocabulary come from $\mathcal D_{\mathrm{train}}$, the penalty from $\mathcal D_{\mathrm{val}}$.
+Data are split into $\mathcal D_{\mathrm{train}}$, $\mathcal D_{\mathrm{val}}$ (temperature and RAPS parameters), $\Dcal$ and $\mathcal D_{\mathrm{test}}$: 35/10/35/20\% on the emergency data and CTG and 2{,}000/500/2{,}500/5{,}000 points on the simulated data. The last cut is not stratified, since fixing class counts would break exchangeability between calibration and test points. The base model is gradient boosting on CTG and logistic regression on the simulated data. Results are averages over 200 splits with $\alpha=0.10$ unless stated; $\pm$ is the standard deviation across splits. The loss uses $w(y)=(K-y)/K$ and $\eta=0.1$.
 
 \paragraph{Implementation notes.}
 Three choices refine the original specification. (i) OpenML version \res{class_conditional.ctg.dataset.openml_id_without_acuity_label_plain} of CTG lacks the three-class label, so version \res{class_conditional.ctg.dataset.openml_id_plain} is used, without the \res{class_conditional.ctg.dataset.dropped_leaking_columns} columns that encode the experts' morphology class and nearly determine the label. (ii) The loss requires $\eta\le\min_y w(y)$; a constant bound on $\eta$ does not make it monotone. (iii) The risk-control threshold is searched over the scores of all labels.
 
 \section{Results}
-\subsection{Coverage law}
+\subsection{Emergency patients}
+\label{sec:patients}
+\begin{table*}[t]
+  \centering\small
+  \caption{Emergency patients, coverage at $\alpha=0.10$ (mean $\pm$ s.d.\ over 200 splits). The last row uses $\alpha_y=(0.02,0.05,0.10)$. The splits reuse the same \res{patients.dataset.rows} patients, so the spread is not the uncertainty for new patients.}
+  \label{tab:patients}
+  \begin{tabular}{lccccc}
+    \toprule
+    Method & Overall & High & Urgent & Lower & Set size \\
+    \midrule
+    \tablePatientCoverage
+    \bottomrule
+  \end{tabular}
+\end{table*}
+\begin{table*}[t]
+  \centering\small
+  \caption{Moving to another hospital at $\alpha=0.10$: coverage of high-acuity patients (mean $\pm$ s.d.\ over 200 splits), mean set size, and percentage of infinite high-class thresholds. Capped weights are at most 10. The splits reuse the same \res{patients.dataset.rows} patients, so the spread is not the uncertainty for new patients.}
+  \label{tab:transfer}
+  \begin{tabular}{lcccccc}
+    \toprule
+    & \multicolumn{3}{c}{Hospital 1 to 2} & \multicolumn{3}{c}{Hospital 2 to 1} \\
+    Method & Coverage & Size & Infinite & Coverage & Size & Infinite \\
+    \midrule
+    \tableTransfer
+    \bottomrule
+  \end{tabular}
+\end{table*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{ktas_fig2_transfer.pdf}
+  \caption{Moving to another hospital. (a) High-acuity coverage without labels from the new hospital. (b), (c) Mondrian thresholds recomputed on labelled patients of the new hospital: coverage, and the price in patients flagged high. Hollow markers: the high-class threshold is infinite in more than 5\% of cases.}
+  \label{fig:transfer}
+\end{figure*}
+Intervals in this section are 95\% bootstrap intervals over patients, because the 200 splits reuse the same \res{patients.dataset.rows} people. They count each patient once, so their centres can differ slightly from the tables.
+
+\textbf{Model and nurse.} The model has accuracy \pmv{patients.models.structured_text.accuracy}, macro-F1 \res{patients.models.structured_text.macro_f1.mean} and calibration error \res{patients.models.structured_text.ece.mean}, and its most probable class misses \pmv{patients.models.structured_text.missed_high} of high-acuity patients. Without the chief complaint it misses \res{patients.models.structured.missed_high.mean}. The nurse is better on the same patients: accuracy \res{patients.models.nurse.accuracy.mean}, macro-F1 \res{patients.models.nurse.macro_f1.mean}, missed share \res{patients.models.nurse.missed_high.mean}. The experts judged from the nurse's records, which may favour the nurse.
+
+\textbf{Coverage.} All marginal methods reach 90\% overall and cover far fewer high-acuity patients: \res{patients.coverage.ktas3.methods.lac.class_coverage.0.mean.pct}\% with LAC and \res{patients.coverage.ktas3.methods.aps.class_coverage.0.mean.pct}\% with APS (Table~\ref{tab:patients}). Mondrian calibration restores them to target. With five levels only \res{patients.coverage.ktas5.calibration_counts.level 1.mean.d1} patients of level 1 reach calibration on average, and in \res{patients.coverage.ktas5.methods.mondrian.any_infinite_threshold.pct}\% of splits the level 1 threshold is infinite.
+
+\textbf{Risk control and routing.} Risk control meets its target on average, yet at $\arisk=0.10$ it handles \res{patients.routing.crc.0.1.miss_rate.mean.pct}\% of high-acuity patients automatically. At level 0.10 the tuned softmax threshold automates \res{patients.routing_patients.auto_rate.second.estimate.pct}\% of cases and misses \res{patients.routing_patients.miss_rate.second.estimate.pct}\% of high-acuity patients; Mondrian APS automates \res{patients.routing_patients.auto_rate.first.estimate.pct}\% and misses \res{patients.routing_patients.miss_rate.first.estimate.pct}\%. Neither is better on both counts, and at a similar miss rate they automate similar shares.
+
+\textbf{Another hospital.} Mondrian coverage of high-acuity patients falls by \res{patients.transfer.1_to_2.drop.estimate.pct} points from hospital 1 to 2 (interval \res{patients.transfer.1_to_2.drop.low.pct} to \res{patients.transfer.1_to_2.drop.high.pct}) and by \res{patients.transfer.2_to_1.drop.estimate.pct} points from 2 to 1 (\res{patients.transfer.2_to_1.drop.low.pct} to \res{patients.transfer.2_to_1.drop.high.pct}); see Table~\ref{tab:transfer} and Figure~\ref{fig:transfer}. Weighting does not repair it. The high class is left with an effective \res{patients.transfer.1_to_2.transfer.weighted_mondrian.ess_high.mean.d1} and \res{patients.transfer.2_to_1.transfer.weighted_mondrian.ess_high.mean.d1} calibration patients, and where weighted coverage exceeds the target, most thresholds are infinite. The weight model has many text columns and few patients, which may add to this. We cannot say how much of the loss comes from the patient mix and how much from a change of $P_{Y\mid X}$.
+
+Recalibration on local patients restores coverage in the sense of the protocol (mean at least \res{patients.settings.ktas_transfer.min_coverage}, finite threshold in at least 95\% of splits) with \res{patients.transfer.1_to_2.smallest_restoring_size} patients from 1 to 2, a borderline case, and with \res{patients.transfer.2_to_1.smallest_restoring_size} from 2 to 1. The sets then contain ``high'' for \res{patients.transfer.1_to_2.recalibration.50.contains_high.mean.pct}\% and \res{patients.transfer.2_to_1.recalibration.200.contains_high.mean.pct}\% of all patients. The guarantee is back, but the model cannot separate the classes well enough for it to be of much use.
+
+\textbf{Second reader.} Among patients the nurse rated 3 to 5, flagging those whose Mondrian LAC set contains ``high'' finds \res{patients.nurse_comparison.second_reader.rules.mondrian_lac.caught.estimate.pct}\% (\res{patients.nurse_comparison.second_reader.rules.mondrian_lac.caught.low.pct} to \res{patients.nurse_comparison.second_reader.rules.mondrian_lac.caught.high.pct}) of the \res{patients.nurse_comparison.second_reader.n_nurse_misses} nurse misses and flags \res{patients.nurse_comparison.second_reader.rules.mondrian_lac.others_flagged.estimate.pct}\% of the other patients. Random flagging of the same number finds \res{patients.nurse_comparison.second_reader.rules.random.caught.estimate.pct}\%. Sorting by predicted risk finds the same patients by construction, because the LAC rule is a cut-off on that risk; calibration only decides how many to flag.
+
+\begin{table*}[t]
+  \centering\small
+  \caption{Coverage at $\alpha=0.10$ (mean $\pm$ s.d.\ over 200 splits). Urgent 1 and Urgent 2 are the two most urgent classes: pathologic and suspect on CTG, resuscitation and emergent on the simulated data. The clinical variant uses $\alpha_y=(0.02,0.05,0.10)$ on CTG and $(0.02,0.02,0.05,0.10,0.10)$ on the simulated data.}
+  \label{tab:coverage}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Method & Overall & Urgent 1 & Urgent 2 & Set size & Empty rate & SSCV \\
+    \tableClassConditional
+    \bottomrule
+  \end{tabular}
+\end{table*}
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig2_class_conditional_coverage.pdf}
+  \caption{Coverage within each true class (mean $\pm$ s.d.). Percentages are class frequencies.}
+  \label{fig:class}
+\end{figure*}
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.86\textwidth]{fig3_crc_undertriage_risk.pdf}
@@ -157,16 +199,14 @@ Three choices refine the original specification. (i) OpenML version \res{class_c
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.86\textwidth]{fig4_covariate_shift_recovery.pdf}
-  \caption{(a) Coverage on the tilted DGP. (b) Effective sample size against its large-sample limit. (c) CTG under a shift of baseline heart rate: an overlapping design, in which the target is enriched in the high-baseline cohort, and a disjoint design without common support. No oracle exists for the latter.}
+  \caption{(a) Coverage on the tilted simulated data. (b) Effective sample size against its large-sample limit. (c) CTG under a shift of baseline heart rate: an overlapping design, in which the target is enriched in the high-baseline cohort, and a disjoint design without common support. No oracle exists for the latter.}
   \label{fig:shift}
 \end{figure*}
-Figure~\ref{fig:beta} compares realized coverage with \eqref{eq:beta}. Coverage is evaluated on two million points, because with $m$ test points the observed value is Beta-Binomial and has larger variance. The $p$-values are \res{coverage_law.rows.0.ks_pvalue}, \res{coverage_law.rows.1.ks_pvalue} and \res{coverage_law.rows.2.ks_pvalue} for $n=100$, $300$ and $1{,}000$. The second is below 0.05 but above the Bonferroni level \res{coverage_law.bonferroni_level}. To see whether it signals a defect, the whole test was repeated \res{coverage_law.ks_repeats.by_n.0.n_repeats} times per $n$ on new streams. Of all \res{coverage_law.ks_repeats.pooled.n_repeats} repeated $p$-values, \res{coverage_law.ks_repeats.pooled.fraction_below.pct}\% are below 0.05, as expected when the law holds. At $n=100$ they look non-uniform (KS test against $\mathrm{Uniform}(0,1)$: $p=\res{coverage_law.ks_repeats.by_n.0.uniformity_ks_pvalue}$); a follow-up with \res{coverage_law.ks_repeats.followup.n_repeats} repeats does not (\res{coverage_law.ks_repeats.followup.fraction_below.pct}\% below 0.05, $p=\res{coverage_law.ks_repeats.followup.uniformity_ks_pvalue}$). For $n=300$ the standard deviation of coverage is \res{coverage_law.rows.1.empirical_std}, against \res{coverage_law.rows.1.theory_std} in theory: a single deployment calibrated on a few hundred cases deviates from the nominal level by one or two points as a matter of course.
-
-\subsection{Marginal and class-conditional coverage}
+\subsection{Class-conditional coverage on fetal and simulated data}
 \label{sec:mondrian}
-Up to Monte Carlo error, all marginal methods meet the overall target (Table~\ref{tab:coverage}, Figure~\ref{fig:class}), and all under-cover the urgent classes. LAC covers \pmv{class_conditional.ctg.methods.lac.class_coverage.0} of pathologic and \pmv{class_conditional.ctg.methods.lac.class_coverage.1} of suspect cases. This is below the plain argmax prediction: the model has accuracy \res{class_conditional.ctg.methods.argmax.coverage.mean}, so LAC meets its target by leaving \res{class_conditional.ctg.methods.lac.empty_rate.mean.pct}\% of sets empty. APS adapts to difficulty and loses less, but does not close the gap on the DGP (\res{class_conditional.dgp.methods.aps.class_coverage.0.mean} on resuscitation cases).
+Up to Monte Carlo error, all marginal methods meet the overall target (Table~\ref{tab:coverage}, Figure~\ref{fig:class}), and all under-cover the urgent classes. LAC covers \pmv{class_conditional.ctg.methods.lac.class_coverage.0} of pathologic and \pmv{class_conditional.ctg.methods.lac.class_coverage.1} of suspect cases. This is below the plain argmax prediction: the model has accuracy \res{class_conditional.ctg.methods.argmax.coverage.mean}, so LAC meets its target by leaving \res{class_conditional.ctg.methods.lac.empty_rate.mean.pct}\% of sets empty. APS adapts to difficulty and loses less, but does not close the gap on the simulated data (\res{class_conditional.dgp.methods.aps.class_coverage.0.mean} on resuscitation cases).
 
-Mondrian calibration brings every class to its target. At a uniform level the increase in set size is small. Requiring 98\% coverage of emergencies costs more: mean size \res{class_conditional.dgp.methods.mondrian_clinical.mean_size.mean} instead of \res{class_conditional.dgp.methods.mondrian.mean_size.mean} on the DGP. The size-stratified violation (SSCV) of APS is dominated by its few empty sets, which have coverage zero by definition.
+Mondrian calibration brings every class to its target. At a uniform level the increase in set size is small. Requiring 98\% coverage of emergencies costs more: mean size \res{class_conditional.dgp.methods.mondrian_clinical.mean_size.mean} instead of \res{class_conditional.dgp.methods.mondrian.mean_size.mean} on the simulated data. The size-stratified violation (SSCV) of APS is dominated by its few empty sets, which have coverage zero by definition.
 
 \begin{table}[t]
   \centering\footnotesize
@@ -187,11 +227,11 @@ The shortfall is not specific to one model (Table~\ref{tab:ablation}). Temperatu
 
 \subsection{Under-triage risk}
 \label{sec:crc}
-Risk control uses its budget almost exactly (Figure~\ref{fig:crc}). At targets 0.02, 0.05 and 0.10 its test risk (mean $\pm$ standard error over 200 splits) is \pmse{risk_control.ctg.methods.crc.by_target.0.02.risk}, \pmse{risk_control.ctg.methods.crc.by_target.0.05.risk} and \pmse{risk_control.ctg.methods.crc.by_target.0.1.risk} on CTG, and \pmse{risk_control.dgp.methods.crc.by_target.0.02.risk}, \pmse{risk_control.dgp.methods.crc.by_target.0.05.risk} and \pmse{risk_control.dgp.methods.crc.by_target.0.1.risk} on the DGP. The CTG mean lies above the target at \res{risk_control.ctg.methods.crc.n_above_target} of \res{risk_control.ctg.n_levels} levels, by at most \res{risk_control.ctg.methods.crc.max_z_above_target} standard errors: Monte Carlo variation around a nearly tight bound on an expectation. Redrawing the calibration/test cut \res{settings.exp3.reshuffles_per_trial} times per split removes most of it. The mean is then above the target at \res{risk_control.ctg.methods.crc.n_above_target_reshuffled} levels on CTG and \res{risk_control.dgp.methods.crc.n_above_target_reshuffled} on the DGP, and inside the $2B/(n+1)$ tightness bound.
+Risk control uses its budget almost exactly (Figure~\ref{fig:crc}). At targets 0.02, 0.05 and 0.10 its test risk (mean $\pm$ standard error over 200 splits) is \pmse{risk_control.ctg.methods.crc.by_target.0.02.risk}, \pmse{risk_control.ctg.methods.crc.by_target.0.05.risk} and \pmse{risk_control.ctg.methods.crc.by_target.0.1.risk} on CTG, and \pmse{risk_control.dgp.methods.crc.by_target.0.02.risk}, \pmse{risk_control.dgp.methods.crc.by_target.0.05.risk} and \pmse{risk_control.dgp.methods.crc.by_target.0.1.risk} on the simulated data. The CTG mean lies above the target at \res{risk_control.ctg.methods.crc.n_above_target} of \res{risk_control.ctg.n_levels} levels, by at most \res{risk_control.ctg.methods.crc.max_z_above_target} standard errors: Monte Carlo variation around a nearly tight bound on an expectation. Redrawing the calibration/test cut \res{settings.exp3.reshuffles_per_trial} times per split removes most of it. The mean is then above the target at \res{risk_control.ctg.methods.crc.n_above_target_reshuffled} levels on CTG and \res{risk_control.dgp.methods.crc.n_above_target_reshuffled} on the simulated data, and inside the $2B/(n+1)$ tightness bound.
 
 The guarantee is a population average, not a statement about a subgroup. Section~\ref{sec:escalation} shows what this permits.
 
-Split conformal prediction at $\alpha=\arisk$ also controls this risk, because $L\le\I[y\notin\C]$, but is conservative: at a budget of 0.05 its risk on the DGP is \res{risk_control.dgp.methods.split.by_target.0.05.risk.mean} and its mean set size \res{risk_control.dgp.methods.split.by_target.0.05.size.mean}, against \res{risk_control.dgp.methods.crc.by_target.0.05.size.mean} for risk control. Taking cumulative softmax mass at face value is more conservative still on these data, without any guarantee.
+Split conformal prediction at $\alpha=\arisk$ also controls this risk, because $L\le\I[y\notin\C]$, but is conservative: at a budget of 0.05 its risk on the simulated data is \res{risk_control.dgp.methods.split.by_target.0.05.risk.mean} and its mean set size \res{risk_control.dgp.methods.split.by_target.0.05.size.mean}, against \res{risk_control.dgp.methods.crc.by_target.0.05.size.mean} for risk control. Taking cumulative softmax mass at face value is more conservative still on these data, without any guarantee.
 
 \subsection{Covariate shift}
 \label{sec:shift}
@@ -211,19 +251,33 @@ On CTG with overlapping cohorts, split CP covers \pmv{shift.ctg.overlap.split.co
 \end{figure}
 \textbf{Baselines.} The primary softmax baseline chooses the smallest threshold whose miss rate on $\Dcal$ is at most $\alpha$ and is evaluated once on $\mathcal D_{\mathrm{test}}$. It uses the same labels as the conformal methods and no test data, so its Clopper--Pearson bound is valid. The curve labelled \emph{Softmax Threshold (hindsight oracle, non-deployable)} sweeps thresholds on the test split. Selecting a point on it uses the test labels, so neither the point nor a bound computed there has any finite-sample validity for new patients.
 
-\textbf{Validity.} Mondrian sets at $\alpha=0.10$ miss \res{escalation.ctg.methods.mondrian_aps.0.1.miss_rate.mean.pct}\% of pathologic cases on CTG and \res{escalation.dgp.methods.mondrian_aps.0.1.miss_rate.mean.pct}\% of high-acuity cases on the DGP, while automating \res{escalation.ctg.methods.mondrian_aps.0.1.auto_rate.mean.pct}\% and \res{escalation.dgp.methods.mondrian_aps.0.1.auto_rate.mean.pct}\%. The tuned softmax rule equates empirical and true miss rate and omits the $+1$ correction; at level 0.02 its miss rate on CTG is \res{escalation.ctg.methods.softmax_tuned.0.02.miss_rate.mean} (standard error \res{escalation.ctg.methods.softmax_tuned.0.02.miss_rate.se}).
+\textbf{Validity.} Mondrian sets at $\alpha=0.10$ miss \res{escalation.ctg.methods.mondrian_aps.0.1.miss_rate.mean.pct}\% of pathologic cases on CTG and \res{escalation.dgp.methods.mondrian_aps.0.1.miss_rate.mean.pct}\% of high-acuity cases on the simulated data, while automating \res{escalation.ctg.methods.mondrian_aps.0.1.auto_rate.mean.pct}\% and \res{escalation.dgp.methods.mondrian_aps.0.1.auto_rate.mean.pct}\%. The tuned softmax rule equates empirical and true miss rate and omits the $+1$ correction; at level 0.02 its miss rate on CTG is \res{escalation.ctg.methods.softmax_tuned.0.02.miss_rate.mean} (standard error \res{escalation.ctg.methods.softmax_tuned.0.02.miss_rate.se}).
 
-\textbf{Efficiency.} Conformal calibration does not give a better trade-off on CTG. At a miss rate of \res{escalation.ctg.methods.softmax_tuned.0.05.miss_rate.mean.pct}\% the tuned softmax rule automates \res{escalation.ctg.methods.softmax_tuned.0.05.auto_rate.mean.pct}\% of cases, more than Mondrian APS at the same rate. On the DGP Mondrian APS is ahead at higher automation: \res{escalation.dgp.methods.mondrian_aps.0.2.auto_rate.mean.pct}\% automated with \res{escalation.dgp.methods.mondrian_aps.0.2.miss_rate.mean.pct}\% missed, against \res{escalation.dgp.methods.softmax_tuned.0.15.auto_rate.mean.pct}\% and \res{escalation.dgp.methods.softmax_tuned.0.15.miss_rate.mean.pct}\%. What Mondrian calibration adds is a bound on the miss rate that holds in finite samples.
+\textbf{Efficiency.} Conformal calibration does not give a better trade-off on CTG. At a miss rate of \res{escalation.ctg.methods.softmax_tuned.0.05.miss_rate.mean.pct}\% the tuned softmax rule automates \res{escalation.ctg.methods.softmax_tuned.0.05.auto_rate.mean.pct}\% of cases, more than Mondrian APS at the same rate. On the simulated data Mondrian APS is ahead at higher automation: \res{escalation.dgp.methods.mondrian_aps.0.2.auto_rate.mean.pct}\% automated with \res{escalation.dgp.methods.mondrian_aps.0.2.miss_rate.mean.pct}\% missed, against \res{escalation.dgp.methods.softmax_tuned.0.15.auto_rate.mean.pct}\% and \res{escalation.dgp.methods.softmax_tuned.0.15.miss_rate.mean.pct}\%. What Mondrian calibration adds is a bound on the miss rate that holds in finite samples.
 
-\textbf{Choice of target.} At $\arisk=0.10$ risk control meets its target on the DGP and automatically handles \res{escalation.dgp.methods.crc.0.1.miss_rate.mean.pct}\% of high-acuity patients. This agrees with the corollary: they are few, so the population average barely constrains them. Protecting them needs class-conditional calibration or severity weights that grow with inverse prevalence.
+\textbf{Choice of target.} At $\arisk=0.10$ risk control meets its target on the simulated data and automatically handles \res{escalation.dgp.methods.crc.0.1.miss_rate.mean.pct}\% of high-acuity patients. This agrees with the corollary: they are few, so the population average barely constrains them. Protecting them needs class-conditional calibration or severity weights that grow with inverse prevalence.
+
+\subsection{Coverage law on simulated data}
+\label{sec:law}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig1_beta_coverage_law.pdf}
+  \caption{Coverage given the calibration set over 1{,}000 calibration draws, with the Beta law \eqref{eq:beta} and the Kolmogorov--Smirnov statistic $D$ and $p$-value.}
+  \label{fig:beta}
+\end{figure}
+Figure~\ref{fig:beta} compares realized coverage with \eqref{eq:beta}. Coverage is evaluated on two million points, because with $m$ test points the observed value is Beta-Binomial and has larger variance. The $p$-values are \res{coverage_law.rows.0.ks_pvalue}, \res{coverage_law.rows.1.ks_pvalue} and \res{coverage_law.rows.2.ks_pvalue} for $n=100$, $300$ and $1{,}000$. The second is below 0.05 but above the Bonferroni level \res{coverage_law.bonferroni_level}. To see whether it signals a defect, the whole test was repeated \res{coverage_law.ks_repeats.by_n.0.n_repeats} times per $n$ on new streams. Of all \res{coverage_law.ks_repeats.pooled.n_repeats} repeated $p$-values, \res{coverage_law.ks_repeats.pooled.fraction_below.pct}\% are below 0.05, as expected when the law holds. At $n=100$ they look non-uniform (KS test against $\mathrm{Uniform}(0,1)$: $p=\res{coverage_law.ks_repeats.by_n.0.uniformity_ks_pvalue}$); a follow-up with \res{coverage_law.ks_repeats.followup.n_repeats} repeats does not (\res{coverage_law.ks_repeats.followup.fraction_below.pct}\% below 0.05, $p=\res{coverage_law.ks_repeats.followup.uniformity_ks_pvalue}$). For $n=300$ the standard deviation of coverage is \res{coverage_law.rows.1.empirical_std}, against \res{coverage_law.rows.1.theory_std} in theory: a single deployment calibrated on a few hundred cases deviates from the nominal level by one or two points as a matter of course.
 
 \section{Limitations and Failure Modes}
+\textbf{The emergency study.} It is one small retrospective study of two hospitals. Its labels are expert judgements made from the nurse's records, not patient outcomes. The nurse is more accurate than the model, and simple rules match the conformal ones as a second reader. Nothing here is validated for clinical use.
+
 \textbf{Exchangeability audit.} CTG rows are not independent patients: they are overlapping segments of \res{class_conditional.ctg.dataset.recordings} recordings made on \res{class_conditional.ctg.dataset.acquisition_dates} dates. When whole dates are held out, accuracy falls from \res{class_conditional.ctg.methods.argmax.coverage.mean} to \res{class_conditional.ctg.date_grouped.accuracy.mean} and the standard deviation of LAC coverage rises from \res{class_conditional.ctg.methods.lac.coverage.std} to \res{class_conditional.ctg.date_grouped.lac_coverage.std}. Mondrian coverage of pathologic cases is \pmv{class_conditional.ctg.date_grouped.mondrian_pathologic_coverage}: the mean stays near 0.90 because dates are assigned at random, but one deployment can be far from it. Row-level exchangeability is violated for new recordings, and the row-split guarantees concern new segments only.
 
 \textbf{Concept drift.} All results assume a fixed $P_{Y\mid X}$; weighting does not correct a changed protocol or disease.
 \textbf{Small strata.} At $\alpha_y=0.02$ a class needs \res{class_conditional.ctg.min_calibration_size.0} calibration cases. CTG supplies \res{class_conditional.ctg.calibration_counts.pathologic.mean.d1} pathologic cases on average (range \res{class_conditional.ctg.calibration_counts.pathologic.min} to \res{class_conditional.ctg.calibration_counts.pathologic.max}), which places the threshold near the maximum score.
 \textbf{Average guarantees.} No statement here holds for an individual patient or an unlisted subgroup.
-\textbf{External validity.} One benchmark is fetal monitoring and the other synthetic. A parser for the Korean emergency-department data \citep{moon2019} is included, but no results on it are reported.
+\textbf{External validity.} The other two datasets are fetal monitoring and simulation. Conclusions about emergency triage rest on the emergency data alone.
+
+\textbf{Tools.} Built with Claude Code.
 
 \begin{thebibliography}{10}\small
 \setlength{\itemsep}{1pt}

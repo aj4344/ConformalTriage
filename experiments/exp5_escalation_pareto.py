@@ -28,6 +28,7 @@ from common import (
     save_figure,
     save_results,
     set_style,
+    shown_title,
     summarize_records,
 )
 
@@ -89,9 +90,14 @@ def one_trial(key: str, trial: int) -> dict[str, dict[str, list[float]]]:
     return out
 
 
-def run() -> dict[str, Any]:
+def run(
+    keys: list[str] | None = None,
+    name: str = "exp5_escalation_pareto",
+    figure: str = "fig5_escalation_pareto",
+) -> dict[str, Any]:
+    """Run on ``keys`` (default: the benchmarks) and write one result file and one figure."""
     results: dict[str, Any] = {}
-    for key in available_datasets():
+    for key in keys or available_datasets():
         trials = parallel(one_trial, [(key, t) for t in range(N_TRIALS)])
         methods = {m: summarize_records([t[m] for t in trials]) for m in METHODS}
         points = [(m, i) for m in METHODS for i in range(len(methods[m]["auto_rate"]))]
@@ -105,12 +111,12 @@ def run() -> dict[str, Any]:
         results[key] = {"title": SPECS[key].title, "methods": methods}
     config = {"alphas": ALPHAS, "taus": TAUS, "softmax_tuning_split": "cal",
               "delta": DELTA, "eta": ETA, "trials": N_TRIALS}
-    out = save_results("exp5_escalation_pareto", config, results)
-    plot(out)
+    out = save_results(name, config, results)
+    plot(out, figure)
     return out
 
 
-def plot(results: dict[str, Any]) -> None:
+def plot(results: dict[str, Any], figure: str) -> None:
     set_style()
     fig, axes = plt.subplots(1, len(results), figsize=(2.5 * len(results), 2.9), squeeze=False)
     for ax, res in zip(axes[0], results.values(), strict=True):
@@ -125,13 +131,13 @@ def plot(results: dict[str, Any]) -> None:
                             alpha=0.13, linewidth=0)
             ax.plot(auto, miss, color=OKABE_ITO[color], marker=marker,
                     linestyle=line, linewidth=1.3, markersize=4.5, label=label)
-        ax.set_title(res["title"])
+        ax.set_title(shown_title(res["title"]))
         ax.set_xlabel("Automated triage rate")
         ax.set_ylim(0, None)
     axes[0][0].set_ylabel("High-acuity miss rate")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=2)
-    save_figure(fig, "fig5_escalation_pareto")
+    save_figure(fig, figure)
 
 
 if __name__ == "__main__":

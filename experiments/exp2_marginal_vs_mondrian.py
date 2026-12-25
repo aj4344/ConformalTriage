@@ -19,6 +19,7 @@ from common import (
     save_figure,
     save_results,
     set_style,
+    shown_title,
     summarize_records,
     trial_dataset,
 )
@@ -173,7 +174,7 @@ def run() -> dict[str, Any]:
     return out
 
 
-def plot(results: dict[str, Any]) -> None:
+def plot(results: dict[str, Any], figure: str = "fig2_class_conditional_coverage") -> None:
     set_style()
     keys = list(results)
     widths = [len(results[k]["class_names"]) for k in keys]
@@ -198,7 +199,7 @@ def plot(results: dict[str, Any]) -> None:
         freq = res["class_frequencies"]
         ax.set_xticks(range(k), [f"{n}\n({f:.1%})" for n, f in
                                  zip(res["class_names"], freq, strict=True)])
-        ax.set_title(res["title"])
+        ax.set_title(shown_title(res["title"]))
         ax.grid(axis="x", visible=False)
     lowest = min(c["mean"] - c["std"] for r in results.values() for m in r["methods"].values()
                  for c in m["class_coverage"])
@@ -206,7 +207,7 @@ def plot(results: dict[str, Any]) -> None:
     axes[0][0].set_ylabel(r"Coverage given true class (mean $\pm$ s.d.)")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=4)
-    save_figure(fig, "fig2_class_conditional_coverage")
+    save_figure(fig, figure)
 
 
 if __name__ == "__main__":

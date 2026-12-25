@@ -1,0 +1,37 @@
+{
+ "metadata": {
+  "experiment": "ktas_example",
+  "master_seed": 42,
+  "config": {
+   "trials": 200,
+   "alpha": 0.1
+  },
+  "versions": {
+   "python": "3.13.18",
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "scikit-learn": "1.10.0"
+  }
+ },
+ "results": {
+  "rule": "split 0, lowest-numbered high-acuity test patient missed by argmax",
+  "row_in_file": 118,
+  "chief_complaint": "headache",
+  "expert_level": "High",
+  "nurse_level": "Urgent",
+  "probabilities": {
+   "High": 0.01433198,
+   "Urgent": 0.9535204,
+   "Lower": 0.03214762
+  },
+  "minimum_probability_to_enter": {
+   "High": 0.0567077,
+   "Urgent": 0.20437886,
+   "Lower": 0.271671
+  },
+  "most_probable": "Urgent",
+  "prediction_set": [
+   "Urgent"
+  ]
+ }
+}

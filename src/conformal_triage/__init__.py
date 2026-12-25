@@ -12,6 +12,7 @@ from .predictors import (
     DomainClassifierRatio,
     MondrianConformalPredictor,
     SplitConformalPredictor,
+    WeightedMondrianConformalPredictor,
     WeightedShiftConformalPredictor,
 )
 from .quantiles import (
@@ -38,6 +39,7 @@ __all__ = [
     "ScoreFunction",
     "SplitConformalPredictor",
     "UnderTriageLoss",
+    "WeightedMondrianConformalPredictor",
     "WeightedShiftConformalPredictor",
     "aps_scores",
     "beta_coverage_params",
