@@ -3,6 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
+\usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -51,6 +52,7 @@
 \author{Abhijeet Joshi}
 \date{\vspace{-1.5em}}
 
+\raggedbottom
 \begin{document}
 \maketitle
 
@@ -68,7 +70,7 @@ The methods are known, and so is the idea of using them for triage. The contribu
 
 \section{Mathematical Formulation}
 \label{sec:theory}
-Labels $y \in \{0,\dots,K-1\}$ are ordered with $0$ the most urgent. A model $\hat p(x)$ is fitted and temperature-scaled on data disjoint from the calibration set $\Dcal = \{(X_i,Y_i)\}_{i=1}^n$. Full proofs are in \texttt{THEORY.md}.
+Labels $y \in \{0,\dots,K-1\}$ are ordered with $0$ the most urgent. A model $\hat p(x)$ is fitted and temperature-scaled on data disjoint from the calibration set $\Dcal = \{(X_i,Y_i)\}_{i=1}^n$. Full proofs are in \texttt{docs/THEORY.md}.
 
 \paragraph{Split conformal prediction.}
 Let $S_i = s(X_i,Y_i)$ and $k = \lceil(1-\alpha)(n+1)\rceil$. The set $\C(x) = \{y : s(x,y) \le S_{(k)}\}$, with $S_{(k)}=\infty$ for $k>n$, satisfies $P(Y_{n+1}\in\C(X_{n+1})) \ge 1-\alpha$. For i.i.d.\ data with continuous scores, coverage given $\Dcal$ is random with law \citep{vovk2012}
@@ -76,7 +78,13 @@ Let $S_i = s(X_i,Y_i)$ and $k = \lceil(1-\alpha)(n+1)\rceil$. The set $\C(x) = \
   C(\Dcal) \sim \mathrm{Beta}(k,\, n+1-k).
   \label{eq:beta}
 \end{equation}
-We use the scores LAC, $1-\hat p_y(x)$ \citep{sadinle2019}; randomized APS, $\sum_{j<r_x(y)}\hat p_{\pi_x(j)}(x) + U\hat p_y(x)$ \citep{romano2020}; and RAPS, which adds $\lambda\max(r_x(y)-k_{\mathrm{reg}},0)$ \citep{angelopoulos2021}. Here $\pi_x$ sorts classes by decreasing probability and $r_x(y)$ is the rank of $y$.
+We use three scores: LAC \citep{sadinle2019}, randomized APS \citep{romano2020}, and RAPS \citep{angelopoulos2021}, which adds a rank penalty to APS:
+\begin{align*}
+  s_{\mathrm{LAC}} &= 1-\hat p_y(x), \\
+  s_{\mathrm{APS}} &= \textstyle\sum_{j<r_x(y)}\hat p_{\pi_x(j)}(x) + U\hat p_y(x), \\
+  s_{\mathrm{RAPS}} &= s_{\mathrm{APS}} + \lambda\max(r_x(y)-k_{\mathrm{reg}},0).
+\end{align*}
+Here $\pi_x$ sorts classes by decreasing probability and $r_x(y)$ is the rank of $y$.
 
 \paragraph{Class-conditional calibration.}
 Marginal coverage is $\sum_y \pi_y \mathrm{Cov}_y$, so a class with prevalence $\pi_y\le\alpha$ may have coverage zero. Mondrian prediction \citep{vovk2005} computes a threshold $\hat q_y$ from the $n_y$ calibration points of each class at level $\alpha_y$.
@@ -119,11 +127,11 @@ Mondrian sets give $P(\mathrm{AUTO}\mid Y=y)\le\alpha_y$ for $y\in\mathcal H$. M
 \emph{UCI CTG} \citep{ayres2000}: \res{class_conditional.ctg.dataset.rows} cardiotocogram segments, \res{class_conditional.ctg.dataset.features} features, classes pathologic (\res{class_conditional.ctg.class_frequencies.0.pct}\%), suspect (\res{class_conditional.ctg.class_frequencies.1.pct}\%) and normal (\res{class_conditional.ctg.class_frequencies.2.pct}\%). \emph{Simulated data}, used to check theorems where the truth is known: five levels with prevalence 3, 7, 25, 40 and 25\% from an ordered probit on correlated Gaussian covariates and a noisy-record flag. The noise scale grows with age, so difficulty depends on the covariates that are shifted. Exponential tilting has a closed form, which gives exact shifted samples and an exact density ratio.
 
 \paragraph{Protocol.}
-The emergency study follows \texttt{PROTOCOL.md}, committed before its results; an exploratory run had come earlier, so it is not a blind pre-registration. The model is an L2-penalized multinomial logistic regression on the measurements and TF-IDF features of the complaint. Medians, scaling and vocabulary come from $\mathcal D_{\mathrm{train}}$, the penalty from $\mathcal D_{\mathrm{val}}$.
+The emergency study follows \texttt{docs/PROTOCOL.md}, committed before its results; an exploratory run had come earlier, so it is not a blind pre-registration. The model is an L2-penalized multinomial logistic regression on the measurements and TF-IDF features of the complaint. Medians, scaling and vocabulary come from $\mathcal D_{\mathrm{train}}$, the penalty from $\mathcal D_{\mathrm{val}}$.
 Data are split into $\mathcal D_{\mathrm{train}}$, $\mathcal D_{\mathrm{val}}$ (temperature and RAPS parameters), $\Dcal$ and $\mathcal D_{\mathrm{test}}$: 35/10/35/20\% on the emergency data and CTG and 2{,}000/500/2{,}500/5{,}000 points on the simulated data. The last cut is not stratified, since fixing class counts would break exchangeability between calibration and test points. The base model is gradient boosting on CTG and logistic regression on the simulated data. Results are averages over 200 splits with $\alpha=0.10$ unless stated; $\pm$ is the standard deviation across splits. The loss uses $w(y)=(K-y)/K$ and $\eta=0.1$.
 
 \paragraph{Implementation notes.}
-Three choices refine the original specification. (i) OpenML version \res{class_conditional.ctg.dataset.openml_id_without_acuity_label_plain} of CTG lacks the three-class label, so version \res{class_conditional.ctg.dataset.openml_id_plain} is used, without the \res{class_conditional.ctg.dataset.dropped_leaking_columns} columns that encode the experts' morphology class and nearly determine the label. (ii) The loss requires $\eta\le\min_y w(y)$; a constant bound on $\eta$ does not make it monotone. (iii) The risk-control threshold is searched over the scores of all labels.
+Three choices need a reason. (i) OpenML version \res{class_conditional.ctg.dataset.openml_id_without_acuity_label_plain} of CTG lacks the three-class label, so version \res{class_conditional.ctg.dataset.openml_id_plain} is used, without the \res{class_conditional.ctg.dataset.dropped_leaking_columns} columns that encode the experts' morphology class and nearly determine the label. (ii) The loss requires $\eta\le\min_y w(y)$; a constant bound on $\eta$ does not make it monotone. (iii) The risk-control threshold is searched over the scores of all labels.
 
 \section{Results}
 \subsection{Emergency patients}
@@ -239,7 +247,7 @@ Unweighted coverage falls to \res{shift.dgp.1.2.split.coverage.mean} at $\|\beta
 
 The estimated ratio matches the oracle here, which is a favourable case, since a logistic domain classifier is correctly specified for exponential tilting. Capping weights at 10 removes the abstentions but biases coverage down to \res{shift.dgp.2.4.estimated_clipped.coverage.mean} at the largest shift.
 
-On CTG with overlapping cohorts, split CP covers \pmv{shift.ctg.overlap.split.coverage}; the oracle ratio gives \pmv{shift.ctg.overlap.oracle.coverage} and the estimated ratio \pmv{shift.ctg.overlap.estimated.coverage}. With disjoint cohorts split CP falls to \res{shift.ctg.disjoint.split.coverage.mean}. Estimated weighting reports \res{shift.ctg.disjoint.estimated.coverage.mean}, but \res{shift.ctg.disjoint.estimated.infinite_rate.mean.pct}\% of its thresholds are infinite: the method signals missing support by returning no information.
+On CTG with overlapping cohorts, coverage is \pmv{shift.ctg.overlap.split.coverage} for split CP, \pmv{shift.ctg.overlap.oracle.coverage} with the oracle ratio, and \pmv{shift.ctg.overlap.estimated.coverage} with the estimated ratio. With disjoint cohorts split CP falls to \res{shift.ctg.disjoint.split.coverage.mean}. Estimated weighting reports \res{shift.ctg.disjoint.estimated.coverage.mean}, but \res{shift.ctg.disjoint.estimated.infinite_rate.mean.pct}\% of its thresholds are infinite: the method signals missing support by returning no information.
 
 \subsection{Escalation policy}
 \label{sec:escalation}
@@ -277,10 +285,8 @@ Figure~\ref{fig:beta} compares realized coverage with \eqref{eq:beta}. Coverage 
 \textbf{Average guarantees.} No statement here holds for an individual patient or an unlisted subgroup.
 \textbf{External validity.} The other two datasets are fetal monitoring and simulation. Conclusions about emergency triage rest on the emergency data alone.
 
-\textbf{Tools.} Built with Claude Code.
-
 \begin{thebibliography}{10}\small
-\setlength{\itemsep}{1pt}
+\setlength{\itemsep}{1pt}\raggedright
 \bibitem[Angelopoulos et~al.(2021)]{angelopoulos2021}
 A.~N. Angelopoulos, S.~Bates, J.~Malik, and M.~I. Jordan.
 \newblock Uncertainty sets for image classifiers using conformal prediction.

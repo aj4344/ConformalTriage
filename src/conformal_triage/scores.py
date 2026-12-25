@@ -282,7 +282,7 @@ class UnderTriageLoss:
     label more urgent than ``y`` can turn an under-triage error of cost ``w(y)`` into an
     over-triage miss of cost ``eta``, so monotonicity holds if and only if
     ``eta <= w(y)`` for every ``y >= 1``. The constructor enforces ``eta <= min_y w(y)``;
-    the range ``[0, 0.25]`` alone is not sufficient. See THEORY.md, Section 4.
+    the range ``[0, 0.25]`` alone is not sufficient. See docs/THEORY.md, Section 4.
 
     Parameters
     ----------

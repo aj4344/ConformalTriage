@@ -1,4 +1,4 @@
-"""Run every experiment, then regenerate the summary, README tables and report values.
+"""Run every experiment, then regenerate the summary, README table and report values.
 
 Usage: python experiments/run_all.py [--only 1 3] [--render-only]
 """
@@ -25,7 +25,7 @@ from common import available_datasets  # noqa: E402
 EXPERIMENTS = {
     1: exp1_beta_coverage_law, 2: exp2_marginal_vs_mondrian, 3: exp3_conformal_risk_control,
     4: exp4_covariate_shift, 5: exp5_escalation_pareto,
-    6: ktas_internal, 7: ktas_transfer,  # real emergency patients, see PROTOCOL.md
+    6: ktas_internal, 7: ktas_transfer,  # real emergency patients, see docs/PROTOCOL.md
 }
 
 
@@ -44,7 +44,7 @@ def main() -> None:
             EXPERIMENTS[i].run()
             print(f"experiment {i} finished in {time.perf_counter() - start:.0f} s", flush=True)
     render.render()
-    print("wrote results/summary.json, report/results.tex and the README tables")
+    print("wrote results/summary.json, report/results.tex and the README table")
 
 
 if __name__ == "__main__":

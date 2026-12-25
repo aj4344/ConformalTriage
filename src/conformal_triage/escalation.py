@@ -10,7 +10,7 @@ applied in this order, so that every case has exactly one route:
 A high-acuity patient is *undetected* when routed to AUTO; ALERT and ESCALATE both reach a
 physician. If the sets satisfy the Mondrian guarantee at level α_y, then
 P(AUTO | Y = y) ≤ α_y for every y ∈ H, because
-AUTO sets contain no high-acuity label. See THEORY.md, Section 6.
+AUTO sets contain no high-acuity label. See docs/THEORY.md, Section 6.
 """
 
 from __future__ import annotations

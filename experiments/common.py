@@ -176,7 +176,7 @@ SPECS = {
                 (0.02, 0.02, 0.05, 0.10, 0.10), 1, 10_000),
     "ktas": Spec("ktas", "KTAS", "logistic", (0.35, 0.10, 0.35, 0.20),
                  (0.02, 0.02, 0.05, 0.10, 0.10), 2),
-    # The study of PROTOCOL.md on the published XLSX. "ktas" above is the older five-level CSV
+    # The study of docs/PROTOCOL.md on the published XLSX. "ktas" above is the older five-level CSV
     # option without text; it stays available and is not used for any reported number.
     "ktas3": Spec("ktas3", "Emergency patients", "logistic", (0.35, 0.10, 0.35, 0.20),
                   (0.02, 0.05, 0.10), 3),
@@ -235,7 +235,7 @@ class Trial:
 def fit_ktas_model(
     data: Dataset, sp: SplitIndices, use_text: bool = True
 ) -> tuple[Dataset, BaseClassifier]:
-    """Preprocess and fit as in PROTOCOL.md, sections 4 and 5.
+    """Preprocess and fit as in docs/PROTOCOL.md, sections 4 and 5.
 
     The preprocessor is fitted on ``sp.train`` and the penalty and temperature on ``sp.val``.
     The returned dataset has the model's input matrix in ``x`` for every row.
@@ -254,7 +254,7 @@ def prepare_trial(key: str, trial: int, model: ModelName | None = None) -> Trial
     data, sp = trial_dataset(key, trial)
     if key in KTAS_LEVELS:
         if model is not None:
-            raise ValueError("the KTAS study has one model family, see PROTOCOL.md")
+            raise ValueError("the KTAS study has one model family, see docs/PROTOCOL.md")
         data, clf = fit_ktas_model(data, sp)
     else:
         clf = fit_base_pipeline(model or SPECS[key].model, data.x, data.y, sp, data.n_classes,

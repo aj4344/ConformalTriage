@@ -7,6 +7,7 @@ name = "conformal-triage"
 version = "0.1.0"
 description = "Conformal prediction, Mondrian CP, conformal risk control and weighted CP for clinical triage, implemented from first principles."
 readme = "README.md"
+authors = [{ name = "Abhijeet Joshi" }]
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",

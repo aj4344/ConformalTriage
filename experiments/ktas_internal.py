@@ -1,4 +1,4 @@
-"""Real emergency patients, all visits pooled: PROTOCOL.md sections 7A, 7B, 7C and 7E.
+"""Real emergency patients, all visits pooled: docs/PROTOCOL.md sections 7A, 7B, 7C and 7E.
 
 A  base models with and without the chief complaint;
 B  coverage at error rate 0.10 with three and with five levels;
@@ -207,7 +207,7 @@ def nurse_and_routing() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]
 
 
 def worked_example() -> dict[str, Any]:
-    """The patient fixed by PROTOCOL.md, section 11, item 5."""
+    """The patient fixed by docs/PROTOCOL.md, section 11, item 5."""
     t = prepare_trial(KEY, 0)
     assert t.data.text is not None and t.data.nurse is not None
     candidates = np.flatnonzero((t.y_test == HIGH) & (t.p_test.argmax(axis=1) != HIGH))
