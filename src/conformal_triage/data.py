@@ -360,7 +360,7 @@ _KTAS_NUMERIC = ("Age", "NRS_pain", "SBP", "DBP", "HR", "RR", "BT")
 _KTAS_CATEGORICAL = ("Sex", "Arrival mode", "Injury", "Mental")
 _KTAS_LABEL = "KTAS_expert"
 
-# Study inputs (PROTOCOL.md). Codes are fixed by the codebook, not learned from the rows.
+# Study inputs (docs/PROTOCOL.md). Codes are fixed by the codebook, not learned from the rows.
 _KTAS_VALUES = ("Age", "NRS_pain", "SBP", "DBP", "HR", "RR", "BT")
 _KTAS_CODES: dict[str, tuple[tuple[int, ...], tuple[int, ...]]] = {
     "Sex": ((1, 2), (2,)),
@@ -435,7 +435,7 @@ def load_ktas_csv(path: str | Path) -> Dataset:
 
 
 def load_ktas(path: str | Path, levels: int = 3) -> Dataset:
-    """The KTAS study dataset of PROTOCOL.md, from the XLSX of Moon et al. (2019) or a CSV copy.
+    """The KTAS study data of docs/PROTOCOL.md: the XLSX of Moon et al. (2019) or a CSV copy.
 
     Only the columns listed here are read into ``x`` and ``text``. Columns in
     ``KTAS_FORBIDDEN`` are recorded after triage or give away the answer. ``Saturation`` and

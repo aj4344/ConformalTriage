@@ -424,7 +424,7 @@ The limits in the table average over calibration sets. The Clopper-Pearson bound
 
 ## 7. Implementation notes
 
-Three points refine the original specification of this project.
+Three implementation choices need a reason.
 
 1. **CTG version and label leakage.** OpenML `data_id=1466` has only the 10-class shape pattern as its label. The fetal state used here as acuity is in `data_id=1560`, which has the same rows. Its columns V26 to V35 record the shape pattern chosen by the same experts, and nearly give away the fetal state, so these 10 columns are removed.
 2. **The loss.** η must be at most the smallest weight (Section 4). A fixed limit such as 0.25 is not enough.

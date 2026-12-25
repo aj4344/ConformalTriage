@@ -1,4 +1,4 @@
-"""Real emergency patients, move to another hospital: PROTOCOL.md section 7D.
+"""Real emergency patients, move to another hospital: docs/PROTOCOL.md section 7D.
 
 In each split the source hospital alone gives the training, validation, calibration and home
 test parts. Every patient of the other hospital is a target patient. Target labels are used in

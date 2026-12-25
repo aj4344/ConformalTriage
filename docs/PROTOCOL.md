@@ -217,3 +217,9 @@ Listed here with the reason.
 5. *Worked example for the summary.* Fixed rule: in split 0, the high-acuity test patient with
    the lowest row number whose most probable class is not high. The example is shown whether or
    not its prediction set contains high.
+
+**After the results**
+
+6. *Worked example no longer shown in a document.* The one-page summary that contained it was
+   merged into the README. The example, chosen by the rule in item 5, stays in
+   `results/ktas_example.json`: the prediction set misses the experts' class.

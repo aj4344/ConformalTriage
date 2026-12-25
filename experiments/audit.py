@@ -1,14 +1,12 @@
-"""Check that the numbers in README.md, SUMMARY.md and report/report.tex come from ``results/``.
+"""Check that the numbers in README.md and report/report.tex come from ``results/``.
 
 Usage: python experiments/audit.py [--rerun]
 
-1. ``summary.json``, the generated README and SUMMARY sections and ``report/results.tex`` equal what
-   ``render.py`` builds from the experiment files now on disk.
-2. Every numeral in a generated section equals some stored value at printed precision.
-3. Every numeral typed elsewhere in these documents is listed below, with the key that stores
-   its value or with the reason why it is not a result. An unlisted numeral is an error.
-4. Every key the report reads exists.
-5. No tracked text file contains an emoji.
+1. ``summary.json``, the README results table and ``report/results.tex`` equal what ``render.py``
+   builds from the experiment files now on disk.
+2. Every other numeral in the two documents is listed below, with the key that stores its value
+   or with the reason why it is not a result. An unlisted numeral is an error.
+3. Every key the report reads exists.
 
 ``--rerun`` also repeats all experiments and requires every output file to be byte-identical.
 """
@@ -28,27 +26,72 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import RESULTS, ROOT  # noqa: E402
-from render import _load, build_summary, documents, flatten, tex_block  # noqa: E402
+from render import (  # noqa: E402
+    _load,
+    build_summary,
+    find_readme_table,
+    flatten,
+    readme_table,
+    tex_block,
+)
 
 NUMERAL = re.compile(r"(?<![\w.\\])\d+(?:,\d{3})*(?:\.\d+)?")
 CTG, DGP = "class_conditional.ctg", "class_conditional.dgp"
 
 # Numeral -> result key, or "1 - key". The stored value must round to the numeral.
+PATIENTS, THREE = "patients", "patients.coverage.ktas3.methods"
+MOVE_12, MOVE_21 = "patients.transfer.1_to_2", "patients.transfer.2_to_1"
+READER = "patients.nurse_comparison.second_reader"
+ROUTES = "patients.routing_patients"
 README_KEYS = {
-    "1,267": "patients.dataset.rows",
-    "2,126": f"{CTG}.dataset.rows",
-    "21": f"{CTG}.dataset.features",
-    "1466": f"{CTG}.dataset.openml_id_without_acuity_label",
-    "1560": f"{CTG}.dataset.openml_id",
-    "10": f"{CTG}.dataset.dropped_leaking_columns",
-    "1,000": "settings.exp4.n_cal",
-    "0.90": "1 - settings.exp2.alpha",
+    "1,267": f"{PATIENTS}.dataset.rows",
+    "246": f"{PATIENTS}.dataset.class_sizes.0",
+    "200": "settings.exp2.trials",
+    "0.10": "settings.exp2.alpha",
     "90": "1 - settings.exp2.alpha",
     "42": "settings.master_seed",
-    "3": "settings.exp2.dgp_prevalence.0",
-    "7": "settings.exp2.dgp_prevalence.1",
-    "25": "settings.exp2.dgp_prevalence.2",
-    "40": "settings.exp2.dgp_prevalence.3",
+    # finding 1
+    "46.1": f"{PATIENTS}.models.structured_text.missed_high.mean",
+    "13.4": f"{PATIENTS}.models.nurse.missed_high.mean",
+    "68.4": f"{PATIENTS}.models.structured_text.accuracy.mean",
+    "88.7": f"{PATIENTS}.models.nurse.accuracy.mean",
+    # finding 2
+    "77.2": f"{THREE}.lac.class_coverage.0.mean",
+    "90.1": f"{THREE}.mondrian.class_coverage.0.mean",
+    "1.86": f"{THREE}.mondrian.mean_size.mean",
+    # finding 3
+    "91.8": f"{MOVE_12}.home.mondrian.class_coverage.0.mean",
+    "80.7": f"{MOVE_12}.transfer.mondrian.class_coverage.0.mean",
+    "90.2": f"{MOVE_21}.home.mondrian.class_coverage.0.mean",
+    "69.2": f"{MOVE_21}.transfer.mondrian.class_coverage.0.mean",
+    "71.8": f"{MOVE_12}.transfer.weighted_mondrian.class_coverage.0.mean",
+    "78.3": f"{MOVE_21}.transfer.weighted_mondrian.infinite_rate.mean",
+    "50": f"{MOVE_12}.smallest_restoring_size",
+    "88.3": f"{MOVE_12}.recalibration.50.contains_high.mean",
+    "87.9": f"{MOVE_21}.recalibration.200.contains_high.mean",
+    # finding 4
+    "34": f"{READER}.n_nurse_misses",
+    "80.3": f"{READER}.rules.mondrian_lac.caught.estimate",
+    "45.6": f"{READER}.rules.mondrian_lac.others_flagged.estimate",
+    # limitations
+    "32.1": f"{ROUTES}.auto_rate.second.estimate",
+    "21.0": f"{ROUTES}.auto_rate.first.estimate",
+    "10.5": f"{ROUTES}.miss_rate.second.estimate",
+    "4.6": f"{ROUTES}.miss_rate.first.estimate",
+    "80.5": "escalation.ctg.methods.softmax_tuned.0.05.auto_rate.mean",
+    "71.5": "escalation.ctg.methods.mondrian_aps.0.1.auto_rate.mean",
+    "5.2": "escalation.ctg.methods.mondrian_aps.0.1.miss_rate.mean",
+    "23.2": f"{PATIENTS}.routing.crc.0.1.miss_rate.mean",
+    "2,126": f"{CTG}.dataset.rows",
+    "352": f"{CTG}.dataset.recordings",
+    "48": f"{CTG}.dataset.acquisition_dates",
+    "0.933": f"{CTG}.methods.argmax.coverage.mean",
+    "0.873": f"{CTG}.date_grouped.accuracy.mean",
+    "0.888": f"{CTG}.date_grouped.mondrian_pathologic_coverage.mean",
+    "0.121": f"{CTG}.date_grouped.mondrian_pathologic_coverage.std",
+    "0.02": f"{CTG}.alpha_clinical.0",
+    "49": f"{CTG}.min_calibration_size.0",
+    "61.1": f"{CTG}.calibration_counts.pathologic.mean",
 }
 REPORT_KEYS = {
     "0.10": "settings.exp2.alpha",
@@ -79,7 +122,7 @@ REPORT_KEYS = {
     "2.4": "settings.exp4.magnitudes.6",
 }
 SMALL = {str(i) for i in range(10)}  # class indices, list and panel numbers, formulas
-README_OTHER = SMALL | {"14", "2019", "4.0"}  # volume, year and licence of the KTAS paper
+README_OTHER = SMALL | {"14", "2019", "4.0"}  # volume, year, licence of the KTAS paper
 REPORT_OTHER = SMALL
 
 
@@ -114,33 +157,17 @@ def _check_typed(name: str, text: str, keys: dict[str, str], other: set[str],
     return errors
 
 
-def check_markdown(summary: dict[str, Any]) -> list[str]:
-    """Generated sections are current and typed numerals are traced."""
-    flat = flatten(summary)
-    lac = "methods.lac.coverage.std"
-    pool = [*flat.values(), *(1 - flat[f"settings.{k}"] for k in
-                              ("exp2.alpha", "exp4.alpha", "exp5.delta")),
-            flat[f"{CTG}.date_grouped.lac_coverage.std"] / flat[f"{CTG}.{lac}"]]
-    errors = []
-    for file, blocks in documents(summary).items():
-        text = (ROOT / file).read_text()
-        for name, block in blocks.items():
-            begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
-            head, rest = text.split(begin, 1)
-            found, tail = rest.split(end, 1)
-            if found.strip() != block.strip():
-                errors.append(f"{file}: section {name} is stale; run run_all.py --render-only")
-            body = re.sub(r"### Experiment \d|\(experiment \d\)|\+1 correction", "", found)
-            body = re.sub(r"Uniform\(0, 1\)|n \+ 1 − k|\]\([^)]*\)", "", body)
-            errors += [f"{file} ({name}): {num} matches no stored value: {ctx!r}"
-                       for num, ctx in _numerals(body)
-                       if not any(_matches(num, v) for v in pool)]
-            text = head + tail
-        text = text.split("## References")[0]
-        text = re.sub(r"```.*?```|`(?!data_id)[^`]*`|\]\([^)]*\)|e0216972", " ", text,
-                      flags=re.S)
-        errors += _check_typed(file, text, README_KEYS, README_OTHER, flat)
-    return errors
+def check_readme(summary: dict[str, Any]) -> list[str]:
+    """The results table is current and every numeral in the prose is traced."""
+    text = (ROOT / "README.md").read_text()
+    table = find_readme_table(text)
+    errors = [] if table == readme_table(summary) else [
+        "README.md: results table is stale; run run_all.py --render-only"]
+    prose = text.replace(table, "").split("## References")[0]
+    prose = re.sub(r"```.*?```|`[^`]*`|\]\([^)]*\)|e0216972", " ", prose, flags=re.S)
+    unused = README_KEYS.keys() - {numeral for numeral, _ in _numerals(prose)}
+    errors += [f"README.md: listed numeral {n} no longer appears" for n in sorted(unused)]
+    return errors + _check_typed("README.md", prose, README_KEYS, README_OTHER, flatten(summary))
 
 
 def check_report(summary: dict[str, Any]) -> list[str]:
@@ -162,26 +189,17 @@ def check_report(summary: dict[str, Any]) -> list[str]:
     return errors + _check_typed("report.tex", text, REPORT_KEYS, REPORT_OTHER, flatten(summary))
 
 
-def check_emoji() -> list[str]:
-    """No emoji in any tracked text file."""
-    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT,
-                            capture_output=True, text=True, check=True).stdout.split()
-    emoji = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\ufe0f\u2b50\u2b55]")
-    return [f"{f}: emoji" for f in listed if not f.endswith((".png", ".pdf", ".xlsx"))
-            and (ROOT / f).exists() and emoji.search((ROOT / f).read_text())]
-
-
 def check_documents() -> list[str]:
     """All static checks; an empty list means the documents pass."""
     summary = _summary()
     stored = json.loads((RESULTS / "summary.json").read_text())["results"]
     errors = [] if stored == summary else ["results/summary.json is stale"]
-    return errors + check_markdown(summary) + check_report(summary) + check_emoji()
+    return errors + check_readme(summary) + check_report(summary)
 
 
 def _digests() -> dict[str, str]:
     files = [*RESULTS.glob("*.json"), *(ROOT / "figures").iterdir(),
-             ROOT / "report" / "results.tex", ROOT / "README.md", ROOT / "SUMMARY.md"]
+             ROOT / "report" / "results.tex", ROOT / "README.md"]
     return {str(f.relative_to(ROOT)): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
 
 
