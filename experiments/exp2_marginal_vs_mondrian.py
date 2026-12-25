@@ -173,7 +173,7 @@ def run() -> dict[str, Any]:
     return out
 
 
-def plot(results: dict[str, Any]) -> None:
+def plot(results: dict[str, Any], figure: str = "fig2_class_conditional_coverage") -> None:
     set_style()
     keys = list(results)
     widths = [len(results[k]["class_names"]) for k in keys]
@@ -206,7 +206,7 @@ def plot(results: dict[str, Any]) -> None:
     axes[0][0].set_ylabel(r"Coverage given true class (mean $\pm$ s.d.)")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=4)
-    save_figure(fig, "fig2_class_conditional_coverage")
+    save_figure(fig, figure)
 
 
 if __name__ == "__main__":

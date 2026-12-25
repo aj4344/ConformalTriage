@@ -10,7 +10,9 @@ Guo, Pleiss, Sun and Weinberger (2017). On calibration of modern neural networks
 
 from __future__ import annotations
 
+import inspect
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -20,6 +22,7 @@ from scipy.optimize import minimize_scalar
 from scipy.special import log_softmax, softmax
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.exceptions import ConvergenceWarning
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
@@ -80,12 +83,13 @@ class BaseClassifier:
     """A fitted estimator followed by temperature scaling.
 
     Classes missing from the training split get probability zero, so the output always has
-    ``n_classes`` columns.
+    ``n_classes`` columns. ``penalty_c`` records the chosen C of `fit_penalized_logistic`.
     """
 
     estimator: Any
     scaler: TemperatureScaler
     n_classes: int
+    penalty_c: float | None = None
 
     def predict_uncalibrated(self, x: NDArray[np.float64]) -> FloatArray:
         """Probabilities before temperature scaling."""
@@ -131,3 +135,97 @@ def fit_base_pipeline(
     return fit_classifier(
         name, x[splits.train], y[splits.train], x[splits.val], y[splits.val], n_classes, seed
     )
+
+
+C_GRID = (0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0)
+
+
+class TriageFeaturizer:
+    """Model inputs from triage records with missing numbers and an optional free-text field.
+
+    `fit` learns everything from the rows it is given, which must be ``D_train`` only:
+
+    * the median that fills each missing number (a separate indicator column marks the gap);
+    * the mean and standard deviation that standardize the numeric and indicator columns;
+    * the TF-IDF vocabulary and weights of word unigrams and bigrams.
+
+    A column that is constant on the training rows is centred and not rescaled. A numeric
+    column with no value at all on the training rows is filled with zero.
+
+    Parameters
+    ----------
+    min_df : int
+        Training rows a term must occur in to enter the vocabulary.
+    """
+
+    def __init__(self, min_df: int = 2) -> None:
+        self.min_df = min_df
+        self.median_: FloatArray = np.empty(0)
+        self.mean_: FloatArray = np.empty(0)
+        self.scale_: FloatArray = np.empty(0)
+        self.vectorizer_: TfidfVectorizer | None = None
+
+    def fit(self, x: FloatArray, text: Sequence[str] | None = None) -> TriageFeaturizer:
+        """Learn medians, scaling and, if ``text`` is given, the vocabulary."""
+        observed = ~np.isnan(x)
+        self.median_ = np.array([
+            np.median(col[ok]) if ok.any() else 0.0
+            for col, ok in zip(x.T, observed.T, strict=True)
+        ])
+        filled = np.where(observed, x, self.median_)
+        self.mean_ = filled.mean(axis=0)
+        scale = filled.std(axis=0)
+        self.scale_ = np.where(scale > 0, scale, 1.0)
+        self.vectorizer_ = None
+        if text is not None:
+            self.vectorizer_ = TfidfVectorizer(
+                lowercase=True, ngram_range=(1, 2), min_df=self.min_df,
+                token_pattern=r"(?u)\b\w+\b",
+            ).fit(text)
+        return self
+
+    def transform(self, x: FloatArray, text: Sequence[str] | None = None) -> FloatArray:
+        """Dense input matrix: standardized columns, then TF-IDF columns."""
+        z = (np.where(np.isnan(x), self.median_, x) - self.mean_) / self.scale_
+        if self.vectorizer_ is None:
+            return np.asarray(z, dtype=np.float64)
+        if text is None:
+            raise ValueError("the featurizer was fitted with text")
+        words = self.vectorizer_.transform(text).toarray()
+        return np.asarray(np.hstack([z, words]), dtype=np.float64)
+
+
+def _logistic_with_c(c: float) -> LogisticRegression:
+    # scikit-learn 1.10 renames C to alpha = 1 / C and will drop C later.
+    renamed = "alpha" in inspect.signature(LogisticRegression).parameters
+    penalty = {"alpha": 1.0 / c} if renamed else {"C": c}
+    return LogisticRegression(max_iter=5000, **penalty)
+
+
+def fit_penalized_logistic(
+    x_train: FloatArray,
+    y_train: IntArray,
+    x_val: FloatArray,
+    y_val: IntArray,
+    n_classes: int,
+    grid: Sequence[float] = C_GRID,
+) -> BaseClassifier:
+    """Multinomial L2 logistic regression with the penalty chosen on ``D_val``.
+
+    ``C`` is the grid value with the lowest log loss on ``D_val``; the smallest one wins a tie.
+    The temperature is then fitted on ``D_val``. No class weights are used.
+    """
+    best: BaseClassifier | None = None
+    best_loss = np.inf
+    rows = np.arange(y_val.size)
+    for c in grid:
+        estimator = _logistic_with_c(c).fit(x_train, y_train)
+        model = BaseClassifier(estimator, TemperatureScaler(), n_classes, c)
+        p = np.clip(model.predict_uncalibrated(x_val)[rows, y_val], _EPS, None)
+        loss = float(-np.log(p).mean())
+        if loss < best_loss:
+            best, best_loss = model, loss
+    if best is None:
+        raise ValueError("no finite validation loss; check the inputs and the grid")
+    best.scaler.fit(best.predict_uncalibrated(x_val), y_val)
+    return best

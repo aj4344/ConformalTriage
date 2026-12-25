@@ -87,9 +87,14 @@ def one_trial(key: str, trial: int) -> dict[str, dict[str, list[float]]]:
     return out
 
 
-def run() -> dict[str, Any]:
+def run(
+    keys: list[str] | None = None,
+    name: str = "exp3_conformal_risk_control",
+    figure: str = "fig3_crc_undertriage_risk",
+) -> dict[str, Any]:
+    """Run on ``keys`` (default: the benchmarks) and write one result file and one figure."""
     results: dict[str, Any] = {}
-    for key in available_datasets():
+    for key in keys or available_datasets():
         trials = parallel(one_trial, [(key, t) for t in range(N_TRIALS)])
         methods = {m: summarize_records([t[m] for t in trials]) for m in METHODS}
         for m in methods.values():
@@ -105,14 +110,14 @@ def run() -> dict[str, Any]:
             "n_cal": first.y_cal.size,
             "severity_weights": UnderTriageLoss.default(k, ETA).severity_weights,
         }
-    out = save_results("exp3_conformal_risk_control",
+    out = save_results(name,
                        {"trials": N_TRIALS, "eta": ETA, "score": "lac",
                         "reshuffles_per_trial": N_RESHUFFLES}, results)
-    plot(out)
+    plot(out, figure)
     return out
 
 
-def plot(results: dict[str, Any]) -> None:
+def plot(results: dict[str, Any], figure: str) -> None:
     set_style()
     fig, axes = plt.subplots(len(results), 3, figsize=(7.4, 0.5 + 1.75 * len(results)),
                              sharex=True, sharey="col", squeeze=False)
@@ -150,7 +155,7 @@ def plot(results: dict[str, Any]) -> None:
     handles, labels = axes[0][0].get_legend_handles_labels()
     extra = axes[0][1].get_legend_handles_labels()
     fig.legend(handles + extra[0], labels + extra[1], loc="outside lower center", ncol=3)
-    save_figure(fig, "fig3_crc_undertriage_risk")
+    save_figure(fig, figure)
 
 
 if __name__ == "__main__":

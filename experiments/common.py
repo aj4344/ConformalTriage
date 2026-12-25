@@ -7,7 +7,7 @@ import logging
 import math
 import platform
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -29,19 +29,28 @@ from conformal_triage.data import (
     child_rng,
     generate_clinical_shift_data,
     load_ctg,
+    load_ktas,
     load_ktas_csv,
     make_splits,
 )
-from conformal_triage.models import BaseClassifier, ModelName, fit_base_pipeline
+from conformal_triage.models import (
+    BaseClassifier,
+    ModelName,
+    TriageFeaturizer,
+    fit_base_pipeline,
+    fit_penalized_logistic,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS, FIGURES, DATA = ROOT / "results", ROOT / "figures", ROOT / "data"
+KTAS_XLSX = ROOT / "datasets" / "ktas" / "pone.0216972.s001.xlsx"
 
 N_TRIALS = 200
 ALPHA = 0.10
 
 # First element of every spawn key; keeps the streams of the experiments apart.
 STREAM_BETA, STREAM_TRIAL, STREAM_METHOD, STREAM_SHIFT, STREAM_COHORT = 1, 2, 3, 4, 5
+STREAM_TRANSFER, STREAM_BOOTSTRAP = 6, 7
 
 # Okabe and Ito colorblind-safe palette. Colour follows the method in every figure.
 OKABE_ITO = {
@@ -167,7 +176,14 @@ SPECS = {
                 (0.02, 0.02, 0.05, 0.10, 0.10), 1, 10_000),
     "ktas": Spec("ktas", "KTAS", "logistic", (0.35, 0.10, 0.35, 0.20),
                  (0.02, 0.02, 0.05, 0.10, 0.10), 2),
+    # The study of PROTOCOL.md on the published XLSX. "ktas" above is the older five-level CSV
+    # option without text; it stays available and is not used for any reported number.
+    "ktas3": Spec("ktas3", "Emergency patients", "logistic", (0.35, 0.10, 0.35, 0.20),
+                  (0.02, 0.05, 0.10), 3),
+    "ktas5": Spec("ktas5", "Emergency patients, five levels", "logistic",
+                  (0.35, 0.10, 0.35, 0.20), (0.02, 0.02, 0.05, 0.10, 0.10), 4),
 }
+KTAS_LEVELS = {"ktas3": 3, "ktas5": 5}
 
 
 def available_datasets() -> list[str]:
@@ -178,8 +194,10 @@ def available_datasets() -> list[str]:
     return keys
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _load_fixed(key: str) -> Dataset:
+    if key in KTAS_LEVELS:
+        return load_ktas(KTAS_XLSX, KTAS_LEVELS[key])
     return load_ctg(DATA) if key == "ctg" else load_ktas_csv(DATA / "ktas.csv")
 
 
@@ -209,10 +227,33 @@ class Trial:
     y_test: np.ndarray
 
 
+def fit_ktas_model(
+    data: Dataset, sp: SplitIndices, use_text: bool = True
+) -> tuple[Dataset, BaseClassifier]:
+    """Preprocess and fit as in PROTOCOL.md, sections 4 and 5.
+
+    The preprocessor is fitted on ``sp.train`` and the penalty and temperature on ``sp.val``.
+    The returned dataset has the model's input matrix in ``x`` for every row.
+    """
+    assert data.text is not None
+    text = np.array(data.text, dtype=object)
+    featurizer = TriageFeaturizer().fit(data.x[sp.train], text[sp.train] if use_text else None)
+    x = featurizer.transform(data.x, text if use_text else None)
+    clf = fit_penalized_logistic(x[sp.train], data.y[sp.train], x[sp.val], data.y[sp.val],
+                                 data.n_classes)
+    return replace(data, x=x), clf
+
+
 def prepare_trial(key: str, trial: int, model: ModelName | None = None) -> Trial:
     """Fit the base model on D_train and D_val and score the three other splits."""
     data, sp = trial_dataset(key, trial)
-    clf = fit_base_pipeline(model or SPECS[key].model, data.x, data.y, sp, data.n_classes, trial)
+    if key in KTAS_LEVELS:
+        if model is not None:
+            raise ValueError("the KTAS study has one model family, see PROTOCOL.md")
+        data, clf = fit_ktas_model(data, sp)
+    else:
+        clf = fit_base_pipeline(model or SPECS[key].model, data.x, data.y, sp, data.n_classes,
+                                trial)
     return Trial(
         data, sp, clf,
         clf.predict_proba(data.x[sp.val]), data.y[sp.val],
@@ -227,9 +268,10 @@ def method_rng(key: str, trial: int, method: int) -> np.random.Generator:
 
 
 __all__ = [
-    "ALPHA", "DATA", "FIGURES", "N_TRIALS", "OKABE_ITO", "RESULTS", "ROOT", "SPECS",
-    "STREAM_BETA", "STREAM_COHORT", "STREAM_SHIFT", "ClinicalShiftDGP", "Spec", "Trial",
-    "available_datasets", "child_rng", "method_rng", "parallel", "prepare_trial",
+    "ALPHA", "DATA", "FIGURES", "KTAS_XLSX", "N_TRIALS", "OKABE_ITO", "RESULTS", "ROOT", "SPECS",
+    "STREAM_BETA", "STREAM_BOOTSTRAP", "STREAM_COHORT", "STREAM_SHIFT", "STREAM_TRANSFER",
+    "ClinicalShiftDGP", "Spec", "Trial",
+    "available_datasets", "child_rng", "fit_ktas_model", "method_rng", "parallel", "prepare_trial",
     "save_figure", "save_results", "set_style", "summarize", "summarize_records",
     "trial_dataset",
 ]
