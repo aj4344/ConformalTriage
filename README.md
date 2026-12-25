@@ -102,50 +102,12 @@ The KTAS data are from Moon et al. (2019), PLOS ONE 14(9): e0216972, under CC BY
 
 ## References
 
-```bibtex
-@article{moon2019triage,
-  title = {Triage accuracy and causes of mistriage using the {Korean Triage and Acuity Scale}},
-  author = {Moon, S.-H. and Shim, J. L. and Park, K.-S. and Park, C.-S.},
-  journal = {PLOS ONE}, volume = {14}, number = {9}, pages = {e0216972}, year = {2019}
-}
-@book{vovk2005algorithmic,
-  title = {Algorithmic Learning in a Random World},
-  author = {Vovk, Vladimir and Gammerman, Alexander and Shafer, Glenn},
-  publisher = {Springer}, year = {2005}
-}
-@inproceedings{vovk2012conditional,
-  title = {Conditional validity of inductive conformal predictors},
-  author = {Vovk, Vladimir},
-  booktitle = {Asian Conference on Machine Learning}, year = {2012}
-}
-@article{sadinle2019least,
-  title = {Least ambiguous set-valued classifiers with bounded error levels},
-  author = {Sadinle, Mauricio and Lei, Jing and Wasserman, Larry},
-  journal = {Journal of the American Statistical Association}, volume = {114}, number = {525}, pages = {223--234}, year = {2019}
-}
-@inproceedings{tibshirani2019conformal,
-  title = {Conformal prediction under covariate shift},
-  author = {Tibshirani, Ryan J. and Foygel Barber, Rina and Cand{\`e}s, Emmanuel J. and Ramdas, Aaditya},
-  booktitle = {Advances in Neural Information Processing Systems}, year = {2019}
-}
-@inproceedings{romano2020classification,
-  title = {Classification with valid and adaptive coverage},
-  author = {Romano, Yaniv and Sesia, Matteo and Cand{\`e}s, Emmanuel J.},
-  booktitle = {Advances in Neural Information Processing Systems}, year = {2020}
-}
-@inproceedings{angelopoulos2021uncertainty,
-  title = {Uncertainty sets for image classifiers using conformal prediction},
-  author = {Angelopoulos, Anastasios N. and Bates, Stephen and Malik, Jitendra and Jordan, Michael I.},
-  booktitle = {International Conference on Learning Representations}, year = {2021}
-}
-@inproceedings{angelopoulos2024conformal,
-  title = {Conformal risk control},
-  author = {Angelopoulos, Anastasios N. and Bates, Stephen and Fisch, Adam and Lei, Lihua and Schuster, Tal},
-  booktitle = {International Conference on Learning Representations}, year = {2024}
-}
-@article{ayres2000sisporto,
-  title = {SisPorto 2.0: a program for automated analysis of cardiotocograms},
-  author = {Ayres-de-Campos, Diogo and Bernardes, Jo{\~a}o and Garrido, Ant{\'o}nio and Marques-de-S{\'a}, Joaquim and Pereira-Leite, Lu{\'i}s},
-  journal = {Journal of Maternal-Fetal Medicine}, volume = {9}, number = {5}, pages = {311--318}, year = {2000}
-}
-```
+- Moon, S.-H., Shim, J. L., Park, K.-S., & Park, C.-S. (2019). Triage accuracy and causes of mistriage using the Korean Triage and Acuity Scale. *PLOS ONE*, 14(9), e0216972.
+- Ayres-de-Campos, D., Bernardes, J., Garrido, A., Marques-de-Sá, J., & Pereira-Leite, L. (2000). SisPorto 2.0: a program for automated analysis of cardiotocograms. *Journal of Maternal-Fetal Medicine*, 9(5), 311–318.
+- Vovk, V., Gammerman, A., & Shafer, G. (2005). *Algorithmic Learning in a Random World*. Springer.
+- Vovk, V. (2012). Conditional validity of inductive conformal predictors. *Asian Conference on Machine Learning (ACML)*.
+- Sadinle, M., Lei, J., & Wasserman, L. (2019). Least ambiguous set-valued classifiers with bounded error levels. *Journal of the American Statistical Association*, 114(525), 223–234.
+- Tibshirani, R. J., Foygel Barber, R., Candès, E. J., & Ramdas, A. (2019). Conformal prediction under covariate shift. *Advances in Neural Information Processing Systems (NeurIPS)*.
+- Romano, Y., Sesia, M., & Candès, E. J. (2020). Classification with valid and adaptive coverage. *Advances in Neural Information Processing Systems (NeurIPS)*.
+- Angelopoulos, A. N., Bates, S., Malik, J., & Jordan, M. I. (2021). Uncertainty sets for image classifiers using conformal prediction. *International Conference on Learning Representations (ICLR)*.
+- Angelopoulos, A. N., Bates, S., Fisch, A., Lei, L., & Schuster, T. (2024). Conformal risk control. *International Conference on Learning Representations (ICLR)*.
