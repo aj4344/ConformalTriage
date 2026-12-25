@@ -387,7 +387,7 @@ pytest
 python experiments/run_all.py
 ```
 
-The full run takes about seven minutes on four cores. The emergency records are stored in `datasets/ktas/`; CTG is downloaded from OpenML on first use. The run writes `results/*.json` and `figures/`, and regenerates the tables above, `SUMMARY.md` and `report/results.tex`. All randomness derives from master seed 42 through `numpy.random.SeedSequence` spawn keys, so results do not depend on the number of workers. `make report` compiles the PDF with `pdflatex`.
+The full run takes about five minutes on four cores. The emergency records are stored in `datasets/ktas/`; CTG is downloaded from OpenML on first use. The run writes `results/*.json` and `figures/`, and regenerates the tables above, `SUMMARY.md` and `report/results.tex`. All randomness derives from master seed 42 through `numpy.random.SeedSequence` spawn keys, so results do not depend on the number of workers. `make report` compiles the PDF with `pdflatex`.
 
 `python experiments/audit.py` checks that every number in this file, in `SUMMARY.md` and in the report comes from `results/`; with `--rerun` it also repeats all experiments and requires byte-identical output.
 
